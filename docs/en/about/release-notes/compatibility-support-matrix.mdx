@@ -3,3 +3,14 @@ weight: 30
 ---
 
 # Compatibility and Support Matrix
+
+The following table shows the platform and products that Signal Correlation works with.
+
+| Signal Correlation | Alauda Container Platform | Alauda Hyperflux | Alauda Container Platform Distributed Tracing | Alauda Container Platform Network Observability | Log storage | Monitoring |
+| --- | --- | --- | --- | --- | --- | --- |
+| v1.0 | 4.3 and later | v1.7.1 and later | v2.2 and later, multi-tenant mode | v1.11.6 and later | ClickHouse | Prometheus or VictoriaMetrics |
+
+:::note
+- Signal Correlation is installed on the `global` cluster only.
+- Distributed Tracing and Network Observability are optional. Without them, the `trace` and `netflow` domains are not available.
+:::

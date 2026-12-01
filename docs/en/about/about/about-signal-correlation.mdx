@@ -3,3 +3,55 @@ weight: 10
 ---
 
 # About Signal Correlation
+
+Alauda Container Platform Signal Correlation links Kubernetes resources to the observability signals that belong to them: metrics, alerts, logs, distributed traces, and network flows. Starting from one object, such as a Deployment that raised an alert, Signal Correlation finds the related Pods, events, logs, spans, and flows in the same cluster, so you can move from one signal to the next without searching each tool separately.
+
+Signal Correlation is consumed through the AI assistant of Alauda Hyperflux. When you describe a problem, the assistant calls Signal Correlation through the Model Context Protocol (MCP) to collect related data across signal types and uses the result to answer.
+
+## Benefits
+
+- **Fewer manual lookups**: one question reaches the Kubernetes resources, metrics, alerts, logs, traces, and network flows of a workload, instead of one console page per signal.
+- **Grounded answers**: the assistant answers from data queried in your cluster, and states when a data source is not available instead of assuming that nothing is wrong.
+- **Platform permissions**: every query runs with the token of the user who asks. Signal Correlation does not hold a privileged platform credential.
+
+## Supported signals \{#supported-signals}
+
+Signal Correlation organizes signals into domains:
+
+| Domain | Signal | Data source |
+| --- | --- | --- |
+| `k8s` | Kubernetes resources and events | Platform API |
+| `metric` | Metrics | Platform monitoring (Prometheus or VictoriaMetrics) |
+| `alert` | Alerts | Platform monitoring |
+| `log` | Application logs | Platform logging (ClickHouse) |
+| `trace` | Distributed tracing spans | Alauda Container Platform Distributed Tracing |
+| `netflow` | Network flows and DNS records | Alauda Container Platform Network Observability |
+
+The `k8s`, `metric`, `alert`, and `log` domains use services that the platform provides. The `trace` and `netflow` domains require the corresponding products and are configured separately.
+
+## Architecture
+
+Signal Correlation runs as a single service on the `global` cluster and serves all clusters of the platform. The target cluster is passed with each request, so no component is installed on workload clusters.
+
+```mermaid
+flowchart LR
+  user["Platform administrator"] --> hf["Alauda Hyperflux<br/>AI assistant"]
+  hf -->|"MCP: user token + current cluster"| sc["Signal Correlation<br/>global cluster"]
+  sc -->|"resources, events"| api["Platform API"]
+  sc -->|"metrics, alerts"| mon["Platform monitoring"]
+  sc -->|"logs"| log["Platform logging"]
+  sc -->|"traces"| jaeger["Distributed Tracing"]
+  sc -->|"flows"| ck["Network Observability<br/>ClickHouse"]
+```
+
+- The Signal Correlation Operator manages the service through a cluster-scoped `SignalCorrelation` resource named `signal-correlation`. The service runs in the `signal-correlation-system` namespace.
+- The Operator also generates the MCP server configuration and a skill for Alauda Hyperflux. After you register them in Alauda Hyperflux, the assistant can call the Signal Correlation tools.
+- Signal Correlation is available to platform administrators.
+
+For the concepts used in correlation results, see [Understanding Signal Correlation](./understanding-signal-correlation.mdx).
+
+## Open source
+
+Signal Correlation is based on the open source [Korrel8r](https://github.com/korrel8r/korrel8r) project.
+
+Korrel8r is an open source project licensed under the Apache License 2.0. Alauda is an independent vendor. This product is not affiliated with, endorsed by, or sponsored by the Korrel8r project. All trademarks are the property of their respective owners and are used here for identification purposes only.
