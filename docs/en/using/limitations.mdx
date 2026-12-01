@@ -3,3 +3,31 @@ weight: 70
 ---
 
 # Limitations
+
+## Platform administrators only \{#administrators-only}
+
+Only platform administrators can use Signal Correlation. For other users, the tool calls fail with `403 Forbidden`, and the AI assistant answers without Signal Correlation.
+
+## One cluster per question \{#one-cluster}
+
+Each tool call queries one cluster: the cluster of the page where you ask the question. Objects in other clusters are not returned. To ask about another cluster, switch to it in the web console first.
+
+## Installed on the global cluster only \{#global-only}
+
+Signal Correlation is installed on the `global` cluster and queries the other clusters through the platform. It cannot be installed on a workload cluster.
+
+## Delay of permission changes \{#permission-cache}
+
+Signal Correlation caches the result of the platform administrator check. Revoking platform administrator permissions takes effect after at most 5 minutes, and granting them takes effect after at most 30 seconds. You can change these times with `spec.authentication.cacheTTL` and `spec.authentication.denyCacheTTL`. See [Resources and Scheduling](../configuring/resources-and-scheduling.mdx).
+
+## Logs \{#logs}
+
+The `log` domain returns the application logs of containers. Logs are selected by namespace, Pod, and container name, with exact matches. Filtering by keywords in the log content is not supported.
+
+## Traces \{#traces}
+
+The `trace` domain supports a subset of TraceQL: conditions joined with `&&`, each of which is an attribute equal to a value, `status`, `kind`, or a comparison of `duration`. Other expressions are rejected.
+
+## Network flows \{#network-flows}
+
+The `netflow` domain supports `=` and `!=` on flow fields, and `>`, `>=`, `<`, and `<=` on numeric fields. A query returns at most 1000 flows.
