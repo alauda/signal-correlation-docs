@@ -26,6 +26,8 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
 
     ```bash {name=verify-install:port-forward}
     kubectl -n signal-correlation-system port-forward svc/signal-correlation 8443:8443 >/dev/null 2>&1 &
+    export PF_PID=$!
+    timeout 60 bash -c 'until curl -sk -o /dev/null https://localhost:8443/; do sleep 1; done'
     ```
 
 3. Start an MCP session and save its ID:
@@ -88,5 +90,5 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
 6. Stop the port forwarding:
 
     ```bash {name=verify-install:stop-port-forward}
-    kill %1
+    kill "${PF_PID}"
     ```

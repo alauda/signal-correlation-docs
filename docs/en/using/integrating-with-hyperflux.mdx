@@ -39,7 +39,7 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
 ```
 
 - `forward_headers` passes the token of the current user and the cluster of the current page to Signal Correlation with every tool call. Signal Correlation therefore queries the cluster that the user is looking at, with the permissions of that user.
-- `tls_verify: false` makes the assistant connect over TLS without verifying the serving certificate, because Alauda Hyperflux cannot be given a CA for an external MCP server.
+- `tls_verify: false` makes the assistant connect over TLS without verifying the serving certificate.
 - Do not add static `headers` to this configuration, and do not edit the ConfigMap. The Operator restores its content.
 
 ## Registering the MCP server \{#registering-mcp}
@@ -64,7 +64,7 @@ For details about skills, see <ExternalSiteLink name="hyperflux" href="/how-to/c
 
 ## Registering via the CLI
 
-Instead of the form, you can register both ConfigMaps in the `ModuleInfo` resource of the Alauda Hyperflux Cluster Plugin.
+Instead of the form, you can register both ConfigMaps in the `ModuleInfo` resource of the Alauda Hyperflux Cluster Plugin. The commands use `jq`.
 
 :::warning
 Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an object with a `cmName` field. If an entry is a plain string, the `ModuleInfo` resource becomes `Failed`.
@@ -91,7 +91,18 @@ Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an obje
     kubectl patch moduleinfo "${MODULEINFO}" --type merge -p "${PATCH}"
     ```
 
-3. Wait for Alauda Hyperflux to restart:
+3. Wait until the Cluster Plugin has added the two ConfigMaps to the Alauda Hyperflux Deployment, for up to 10 minutes:
+
+    ```bash {name=hyperflux:wait-configmaps-mounted}
+    for i in $(seq 1 120); do
+      kubectl -n cpaas-system get deployment smart-doc \
+        -o jsonpath='{range .spec.template.spec.volumes[*]}{.configMap.name}{"\n"}{end}' \
+        | grep -cxE 'signal-correlation-(mcp|skill)' | grep -qx 2 && break
+      sleep 5
+    done
+    ```
+
+4. Wait for Alauda Hyperflux to restart:
 
     ```bash {name=hyperflux:wait-smart-doc}
     kubectl -n cpaas-system rollout status deployment/smart-doc --timeout=10m

@@ -17,6 +17,7 @@ In both cases, Signal Correlation logs in to ClickHouse with a user and a passwo
 
 - Alauda Container Platform Network Observability v1.11.6 or later is deployed with ClickHouse on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />. The examples on this page use the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace from that page.
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
+- `jq` is installed on your workstation.
 
 ## ClickHouse user
 
@@ -59,15 +60,21 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
     export CK_PASSWORD="<ClickHouse password>"
     ```
 
-2. Create or update the Secret:
+2. Create the Secret if it does not exist:
 
     ```bash {name=config-netflow:create-credentials-secret}
-    kubectl -n signal-correlation-system create secret generic signal-correlation-netflow \
-      --from-literal="${CLUSTER}.ck-auth=${CK_PASSWORD}" \
-      --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n signal-correlation-system get secret signal-correlation-netflow || \
+      kubectl -n signal-correlation-system create secret generic signal-correlation-netflow
     ```
 
-    For several clusters, add one `--from-literal="<cluster>.ck-auth=<password>"` option for each cluster.
+3. Add or update the key of the cluster. The keys of other clusters are kept:
+
+    ```bash {name=config-netflow:set-credentials-key}
+    kubectl -n signal-correlation-system patch secret signal-correlation-netflow --type merge \
+      -p "$(jq -nc --arg k "${CLUSTER}.ck-auth" --arg v "${CK_PASSWORD}" '{stringData: {($k): $v}}')"
+    ```
+
+    For several clusters, repeat steps 1 and 3 for each cluster.
 
 ## Configuring the netflow domain
 
