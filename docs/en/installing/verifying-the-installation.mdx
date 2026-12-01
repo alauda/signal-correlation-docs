@@ -4,4 +4,89 @@ weight: 70
 
 # Verifying the Installation
 
+Alauda Hyperflux calls Signal Correlation through its MCP service. You can call the same service with `curl` to verify that Signal Correlation authenticates you and that the expected domains are available.
+
 ## Verifying the MCP service \{#verifying-mcp}
+
+**Prerequisites**
+
+- The Signal Correlation instance is ready. See [Creating the Instance](./creating-the-instance.mdx).
+- `kubectl`, `curl`, and `jq` are installed on your workstation, and `kubectl` is connected to the `global` cluster.
+- An API token of a platform administrator. Create one in the web console from the user menu, under **Profile** > **API Tokens**.
+
+**Procedure**
+
+1. Set the API token:
+
+    ```bash
+    export TOKEN="<platform administrator API token>"
+    ```
+
+2. Forward a local port to the Signal Correlation service:
+
+    ```bash {name=verify-install:port-forward}
+    kubectl -n signal-correlation-system port-forward svc/signal-correlation 8443:8443 >/dev/null 2>&1 &
+    ```
+
+3. Start an MCP session and save its ID:
+
+    ```bash {name=verify-install:initialize}
+    export MCP_URL=https://localhost:8443/mcp
+    export MCP_SESSION=$(curl -sk -D - -o /dev/null -X POST "${MCP_URL}" \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "Content-Type: application/json" \
+      -H "Accept: application/json, text/event-stream" \
+      -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}' \
+      | awk 'tolower($1)=="mcp-session-id:" {print $2}' | tr -d '\r')
+    ```
+
+    The `-k` option skips the verification of the serving certificate, because the certificate is issued for the in-cluster service name, not for `localhost`.
+
+4. Complete the session setup:
+
+    ```bash {name=verify-install:initialized}
+    curl -sk -o /dev/null -w '%{http_code}\n' -X POST "${MCP_URL}" \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "Mcp-Session-Id: ${MCP_SESSION}" \
+      -H "Content-Type: application/json" \
+      -H "Accept: application/json, text/event-stream" \
+      -d '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+    ```
+
+    **Example output**
+
+    ```bash {name=verify-install:initialized-output}
+    202
+    ```
+
+5. Call the `list_domains` tool for the `global` cluster:
+
+    ```bash {name=verify-install:list-domains}
+    curl -sk -X POST "${MCP_URL}" \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "Mcp-Session-Id: ${MCP_SESSION}" \
+      -H "X-Cluster-Name: global" \
+      -H "Content-Type: application/json" \
+      -H "Accept: application/json, text/event-stream" \
+      -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_domains","arguments":{}}}' \
+      | sed -n 's/^data: //p' | jq -r '.result.structuredContent.domains[].name'
+    ```
+
+    **Example output**
+
+    ```bash {name=verify-install:list-domains-output}
+    alert
+    k8s
+    log
+    metric
+    ```
+
+    The output lists the domains that are available on the cluster named in the `X-Cluster-Name` header. To check a workload cluster, replace `global` with the name of the cluster.
+
+    If the output is empty, print the raw response by removing the `jq` command. A user who is not a platform administrator gets an error that contains `403 Forbidden`.
+
+6. Stop the port forwarding:
+
+    ```bash {name=verify-install:stop-port-forward}
+    kill %1
+    ```

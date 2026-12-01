@@ -4,6 +4,134 @@ weight: 50
 
 # Creating the Signal Correlation Instance
 
+The Operator deploys Signal Correlation from a `SignalCorrelation` resource. The resource is cluster-scoped and must be named `signal-correlation`, so there is one instance per platform. The Operator deploys the service in the `signal-correlation-system` namespace, which you create in advance.
+
+**Prerequisites**
+
+- The Operator is installed. See [Installing the Operator](./installing-the-operator.mdx).
+- You have platform administrator permissions on the `global` cluster.
+
 ## Minimal configuration \{#minimal-cr}
 
+The following configuration enables the `k8s`, `metric`, `alert`, and `log` domains, which use services that the platform provides, and generates the configuration for Alauda Hyperflux. You add the `trace` and `netflow` domains later.
+
+**Procedure**
+
+1. Create the namespace:
+
+    ```bash {name=create-instance:create-namespace}
+    kubectl get namespace signal-correlation-system || kubectl create namespace signal-correlation-system
+    ```
+
+2. Create a file named `signal-correlation.yaml` with the following content:
+
+    ```yaml title="signal-correlation.yaml" {name=create-instance:signal-correlation-yaml}
+    apiVersion: signalcorrelation.alauda.io/v1alpha1
+    kind: SignalCorrelation
+    metadata:
+      name: signal-correlation # [!code callout]
+    spec:
+      deployment:
+        tolerations: # [!code callout]
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      authentication:
+        erebus: https://erebus.cpaas-system.svc # [!code callout]
+        identityCluster: global
+      clusters:
+        defaultCluster: global # [!code callout]
+      stores: # [!code callout]
+        k8s:
+          erebus: https://erebus.cpaas-system.svc
+        metric:
+          courier: http://courier-api.cpaas-system.svc:8080/platform/monitoring.alauda.io/v1beta1
+        alert:
+          courier: http://courier-api.cpaas-system.svc:8080/platform/monitoring.alauda.io/v1beta1
+        log:
+          backend: razor
+          razor: http://razor-api.cpaas-system.svc:8080/platform/logging.alauda.io/v2
+      hyperflux:
+        mcpConfigMap: signal-correlation-mcp # [!code callout]
+        skillConfigMap: signal-correlation-skill # [!code callout]
+    ```
+
+    <Callouts>
+      1. The name must be `signal-correlation`. The resource has no namespace.
+      2. Required only when the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint. Otherwise, the Signal Correlation Pod stays `Pending`. Remove this section if the nodes have no such taint.
+      3. The address of the platform authentication service in the `global` cluster. Keep the default value. Each request is authenticated with the token of the user who sends it.
+      4. The cluster that is queried when a request does not name a cluster. Alauda Hyperflux always names the cluster of the current page.
+      5. One entry per domain. The addresses are the platform API addresses in the `global` cluster. Keep the default values. A domain without an entry is disabled.
+      6. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the MCP server configuration for Alauda Hyperflux.
+      7. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the skill for Alauda Hyperflux. It must differ from `mcpConfigMap`.
+    </Callouts>
+
+3. Create the resource:
+
+    ```bash {name=create-instance:apply-signal-correlation}
+    kubectl apply -f signal-correlation.yaml
+    ```
+
+**Verification**
+
+1. Wait for the instance to become ready:
+
+    ```bash {name=create-instance:wait-ready}
+    kubectl wait signalcorrelation/signal-correlation --for=condition=Ready --timeout=5m
+    ```
+
+2. Check the instance:
+
+    ```bash {name=create-instance:get-instance}
+    kubectl get signalcorrelation signal-correlation
+    ```
+
+    **Example output**
+
+    ```bash {name=create-instance:get-instance-output}
+    NAME                 READY   VERSION   AGE
+    signal-correlation   True    0.13.8    2m
+    ```
+
+    `VERSION` shows the version of the Signal Correlation service.
+
+3. Check the status conditions:
+
+    ```bash {name=create-instance:get-conditions}
+    kubectl get signalcorrelation signal-correlation \
+      -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}{"\n"}{end}'
+    ```
+
+    **Example output**
+
+    ```bash {name=create-instance:get-conditions-output}
+    Valid=True Valid
+    HyperfluxConfigMap=True Synced
+    HyperfluxSkill=True Synced
+    ServingCertificate=True Issued
+    Ready=True Available
+    ```
+
 ## Status conditions \{#status-conditions}
+
+| Condition | Meaning |
+| --- | --- |
+| `Valid` | The configuration is valid and the referenced Secrets exist. When it is `False`, the Operator does not change the running service. |
+| `ServingCertificate` | The serving certificate is issued. The service is not deployed until the certificate is ready. |
+| `Ready` | The Signal Correlation Deployment is available. |
+| `HyperfluxConfigMap` | The MCP server ConfigMap for Alauda Hyperflux is generated. Present only when `spec.hyperflux.mcpConfigMap` is set. |
+| `HyperfluxSkill` | The skill ConfigMap for Alauda Hyperflux is generated. Present only when `spec.hyperflux.skillConfigMap` is set. |
+
+When a condition is `False`, its reason and message explain the cause. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
+
+:::note
+Change the configuration only through the `SignalCorrelation` resource. The Operator overwrites manual changes to the resources that it generates.
+:::
+
+## Next steps
+
+- [Verify the installation](./verifying-the-installation.mdx).
+- Add traces: [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
+- Add network flows: [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
+- Use Signal Correlation from the AI assistant: [Integrating with Alauda Hyperflux](../using/integrating-with-hyperflux.mdx).
+- Review the certificate settings: [Configuring TLS](../configuring/tls.mdx).

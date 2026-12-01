@@ -4,4 +4,155 @@ weight: 30
 
 # Installing the Operator
 
+The Alauda Container Platform Signal Correlation Operator deploys and manages the Signal Correlation service. Install it on the `global` cluster in the `signal-correlation-operator` namespace. The Operator supports only the all-namespaces installation mode.
+
+:::warning
+If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, the Operator Pod needs a toleration for it. Add the toleration when you create the subscription. A toleration that you add to an existing subscription is not applied to the running Operator: you must delete the subscription and create it again.
+
+To add the toleration, install the Operator via the CLI.
+:::
+
+## Installing via the web console
+
+**Prerequisites**
+
+- The prerequisites in [Prerequisites](./prerequisites.mdx) are met.
+- The nodes of the `global` cluster do not carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint.
+
+**Procedure**
+
+1. In the Alauda Container Platform web console, navigate to **Administrator**.
+2. Select the `global` cluster, and then select **Marketplace** > **OperatorHub**.
+3. Search for **Alauda Container Platform Signal Correlation** and click it.
+4. Click **Install**.
+5. Select the **stable** channel, keep the `signal-correlation-operator` namespace, and click **Install**.
+
+**Verification**
+
+Verify that the Operator installation status is reported as `Succeeded` in the **Installation Info** section.
+
 ## Installing via the CLI \{#installing-via-the-cli}
+
+**Prerequisites**
+
+- The prerequisites in [Prerequisites](./prerequisites.mdx) are met.
+
+**Procedure**
+
+1. Check the available versions:
+
+    ```bash {name=install-operator:check-packagemanifest-versions}
+    (
+      echo -e "CHANNEL\tNAME\tVERSION"
+      kubectl get packagemanifest signal-correlation-operator -o json | jq -r '
+        .status.channels[] |
+        .name as $channel |
+        .entries[] |
+        [$channel, .name, .version] | @tsv
+      '
+    ) | column -t -s $'\t'
+    ```
+
+    **Example output**
+
+    ```bash {name=install-operator:check-packagemanifest-versions-output}
+    CHANNEL  NAME                                VERSION
+    stable   signal-correlation-operator.v1.0.0  1.0.0
+    ```
+
+2. Confirm the catalog source:
+
+    ```bash {name=install-operator:confirm-catalogsource}
+    kubectl get packagemanifest signal-correlation-operator -o jsonpath='{.status.catalogSource}'
+    ```
+
+    **Example output**
+
+    ```bash {name=install-operator:confirm-catalogsource-output}
+    platform
+    ```
+
+3. Create the namespace:
+
+    ```bash {name=install-operator:create-namespace}
+    kubectl get namespace signal-correlation-operator || kubectl create namespace signal-correlation-operator
+    ```
+
+4. Create a file named `subscription.yaml` with the following content:
+
+    ```yaml title="subscription.yaml" {name=install-operator:subscription-yaml}
+    apiVersion: operators.coreos.com/v1alpha1
+    kind: Subscription
+    metadata:
+      annotations:
+        cpaas.io/target-namespaces: "" # [!code callout]
+      labels:
+        catalog: platform
+      name: signal-correlation-operator
+      namespace: signal-correlation-operator
+    spec:
+      channel: stable
+      installPlanApproval: Manual # [!code callout]
+      name: signal-correlation-operator
+      source: platform
+      sourceNamespace: cpaas-system
+      startingCSV: signal-correlation-operator.v1.0.0 # [!code callout]
+      config:
+        tolerations: # [!code callout]
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+    ```
+
+    <Callouts>
+      1. An empty value installs the Operator for all namespaces, which is the only supported mode.
+      2. `Manual` requires you to approve each installation and upgrade.
+      3. The version to install. Use a CSV name from the output of step 1.
+      4. Required only when the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint. Otherwise, remove the `config` section.
+    </Callouts>
+
+5. Create the subscription:
+
+    ```bash {name=install-operator:apply-subscription}
+    kubectl apply -f subscription.yaml
+    ```
+
+6. Wait for the install plan to be created:
+
+    ```bash {name=install-operator:wait-installplan-pending}
+    kubectl -n signal-correlation-operator wait --for=condition=InstallPlanPending subscription signal-correlation-operator --timeout=5m
+    ```
+
+7. Approve the install plan:
+
+    ```bash {name=install-operator:approve-installplan}
+    PLAN="$(kubectl -n signal-correlation-operator get subscription signal-correlation-operator -o jsonpath='{.status.installPlanRef.name}')"
+    kubectl -n signal-correlation-operator patch installplan "$PLAN" --type=json -p='[{"op": "replace", "path": "/spec/approved", "value": true}]'
+    ```
+
+**Verification**
+
+1. Wait for the ClusterServiceVersion (CSV) to reach the `Succeeded` phase:
+
+    ```bash {name=install-operator:wait-csv-succeeded}
+    CSV="$(kubectl -n signal-correlation-operator get subscription signal-correlation-operator -o jsonpath='{.status.currentCSV}')"
+    kubectl -n signal-correlation-operator wait --for=create "csv/${CSV}" --timeout=2m
+    kubectl -n signal-correlation-operator wait --for=jsonpath='{.status.phase}'=Succeeded "csv/${CSV}" --timeout=5m
+    ```
+
+2. Check the CSV:
+
+    ```bash {name=install-operator:check-csv}
+    kubectl -n signal-correlation-operator get csv
+    ```
+
+    **Example output**
+
+    ```bash {name=install-operator:check-csv-output}
+    NAME                                 DISPLAY                                        VERSION   REPLACES   PHASE
+    signal-correlation-operator.v1.0.0   Alauda Container Platform Signal Correlation   1.0.0                Succeeded
+    ```
+
+## Next steps
+
+[Create the Signal Correlation instance](./creating-the-instance.mdx).
