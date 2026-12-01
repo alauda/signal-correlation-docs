@@ -58,7 +58,7 @@ kubectl patch signalcorrelation signal-correlation --type merge \
 
 - `caSecret` and `insecureSkipVerify` cannot be set together in the same `tls` setting.
 - For direct ClickHouse addresses of several clusters with different CAs, put all CA certificates in one `ca.crt`.
-- If the Secret or its `ca.crt` key does not exist, the `Valid` condition reports `SecretNotFound`.
+- If the Secret does not exist, the `Valid` condition reports `SecretNotFound`. If the Secret has no valid certificate in `ca.crt`, queries for the backend fail with a message saying that the CA cannot be loaded.
 - Changes to the Secret take effect on the next request. No restart is needed.
 
 When a certificate cannot be verified, queries for the backend fail with `x509: certificate signed by unknown authority`.

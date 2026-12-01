@@ -3,3 +3,112 @@ weight: 10
 ---
 
 # Troubleshooting Signal Correlation
+
+## Checking the status
+
+Most problems of the installation are reported in the status conditions of the `SignalCorrelation` resource:
+
+```bash {name=troubleshooting:get-conditions}
+kubectl get signalcorrelation signal-correlation \
+  -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
+```
+
+| Condition | Reason | Cause | Solution |
+| --- | --- | --- | --- |
+| `Valid` | `InvalidSpec` | The configuration is invalid, for example `goMemLimit` exceeds the memory limit. The message names the field. | Correct the field. |
+| `Valid` | `SecretNotFound` | A Secret that the configuration references, such as the ClickHouse credentials Secret, a CA Secret, or the serving certificate Secret, does not exist in the `signal-correlation-system` namespace. The message names the field. | Create the Secret, or correct its name. |
+| `Ready` | `NamespaceNotFound` | The `signal-correlation-system` namespace does not exist. | Create the namespace. The Operator retries every minute. |
+| `Ready` | `NameConflict` | A resource with the name that the Operator uses, such as the `signal-correlation` Deployment, already exists and is not managed by the Operator. | Delete or rename the existing resource. |
+| `Ready` | `Progressing` or `Unavailable` | The Signal Correlation Pod is not ready yet. | Wait, or check the Pod as described in [Pod is Pending](#pod-pending). |
+| `Ready` | `RolloutFailed` | The new Pod did not become ready within the deadline of the Deployment, for example because of a crash or an image pull failure. The old Pod may still serve requests. | Run `kubectl -n signal-correlation-system describe deployment/signal-correlation`, and check the events and logs of the new Pod. |
+| `ServingCertificate` | `Issuing` | The certificate is being issued, or issuing failed. The message contains the status of the cert-manager `Certificate`. | Check the issuer. By default, it is the `cpaas-ca` ClusterIssuer. |
+| `ServingCertificate` | `CertManagerNotFound` | cert-manager is not installed, and `spec.serving.tls.secretName` is not set. | Install cert-manager, or provide a certificate with `secretName`. See [Configuring TLS](../configuring/tls.mdx). |
+| `HyperfluxConfigMap`, `HyperfluxSkill` | `Conflict` | A ConfigMap with the configured name already exists in the `cpaas-system` namespace and is not managed by this resource. The Operator does not overwrite it. | Delete the existing ConfigMap, or choose another name in `spec.hyperflux`. |
+| `HyperfluxConfigMap`, `HyperfluxSkill` | `NamespaceNotFound` | The `cpaas-system` namespace does not exist. | Check the installation of the platform. |
+
+## Common problems
+
+### Pod is Pending \{#pod-pending}
+
+**Symptom**: The Signal Correlation Pod or the Operator Pod stays `Pending`.
+
+**Cause**: The nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, and the Pod has no toleration for it.
+
+**Solution**:
+
+- For the Signal Correlation Pod, add the toleration to `spec.deployment.tolerations`. See [Resources and Scheduling](../configuring/resources-and-scheduling.mdx).
+- For the Operator Pod, delete the subscription and create it again with the toleration. See [Installing via the CLI](../installing/installing-the-operator.mdx#installing-via-the-cli).
+
+### The assistant does not use Signal Correlation
+
+**Symptom**: The answers of the AI assistant contain no `signal-correlation__` tool calls.
+
+**Cause**: The skill is not registered, skills are disabled, or Alauda Hyperflux was not restarted after the content of the ConfigMaps changed.
+
+**Solution**: Check the registration as described in [Integrating with Alauda Hyperflux](../using/integrating-with-hyperflux.mdx), and restart Alauda Hyperflux. Asking explicitly, for example "use signal correlation to find the related traces", also helps to confirm that the tools are loaded.
+
+### The tools are not loaded
+
+**Symptom**: The startup logs of Alauda Hyperflux do not contain `Extra MCP signal-correlation loaded 6 tools`, or every question fails.
+
+**Cause**: The MCP server ConfigMap is not registered, or the Signal Correlation service is not ready.
+
+**Solution**: Check that the `Ready` condition of the instance is `True`, and that `signal-correlation-mcp` is listed in **Extra MCP Servers ConfigMaps**. Then restart Alauda Hyperflux.
+
+### Access is denied
+
+**Symptom**: The tool calls fail with `403 Forbidden` and `korrel8r is only available to platform administrators`.
+
+**Cause**: The user who asks is not a platform administrator. If the permissions were granted recently, the previous result may still be cached for up to 30 seconds.
+
+**Solution**: Ask as a platform administrator. See [Limitations](../using/limitations.mdx).
+
+### A domain is not available on a cluster
+
+**Symptom**: A tool call fails with `domain "trace" is not available on cluster "<cluster>"`.
+
+**Cause**: The domain is disabled for the cluster, or its store is not configured.
+
+**Solution**: If the backend is installed on the cluster, configure it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx), [Integrating Network Observability](../configuring/integrating-network-observability.mdx), and [Per-Cluster Configuration](../configuring/per-cluster-configuration.mdx).
+
+### The backend of a cluster cannot be reached
+
+**Symptom**: Queries of the `trace` or `netflow` domain fail with a message saying that the backend of the cluster may not be installed or reachable.
+
+**Cause**: The address in the configuration is wrong, or the backend is not installed on the cluster.
+
+**Solution**: Check the address. For a cluster without the backend, disable the domain for that cluster. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
+
+### Certificate errors
+
+**Symptom**: Queries fail with `x509: certificate signed by unknown authority`, or with a message saying that the backend is reachable but its TLS certificate cannot be verified.
+
+**Cause**: The backend uses a certificate from a CA that Signal Correlation does not trust.
+
+**Solution**: Add the CA with `caSecret`, or set `insecureSkipVerify`. See [Configuring TLS](../configuring/tls.mdx).
+
+### Missing ClickHouse credentials
+
+**Symptom**: Queries of the `netflow` domain for a cluster fail with `netflow is not connected for this cluster: credential "<cluster>.ck-auth" is missing`.
+
+**Cause**: The credentials Secret has no `<cluster>.ck-auth` key for the cluster.
+
+**Solution**: Add the key. If the ClickHouse user has no password, set an empty value. See [Credentials](../configuring/integrating-network-observability.mdx#credentials).
+
+## Viewing the logs
+
+```bash {name=troubleshooting:get-logs}
+kubectl -n signal-correlation-system logs deployment/signal-correlation
+```
+
+To get more detail, increase `spec.deployment.logLevel`, for example to `2` for debugging or `3` to log every request. Changing it restarts the service. Set it back to `0` when you are done:
+
+```bash
+kubectl patch signalcorrelation signal-correlation --type merge -p '{"spec":{"deployment":{"logLevel":2}}}'
+```
+
+The logs of the Operator are in the `signal-correlation-operator` namespace:
+
+```bash {name=troubleshooting:get-operator-logs}
+kubectl -n signal-correlation-operator logs deployment/signal-correlation-operator-controller-manager
+```

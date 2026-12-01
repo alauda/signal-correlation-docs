@@ -3,3 +3,80 @@ weight: 10
 ---
 
 # Uninstalling Signal Correlation
+
+Uninstalling Signal Correlation removes the following components in order:
+
+1. The registration in Alauda Hyperflux
+2. The `SignalCorrelation` resource, together with the resources that the Operator generated from it
+3. The Signal Correlation Operator
+4. The `signal-correlation-system` and `signal-correlation-operator` namespaces
+
+Optionally, you can also delete the `SignalCorrelation` custom resource definition (CRD).
+
+Distributed Tracing, Network Observability, and Alauda Hyperflux are not affected.
+
+**Prerequisites**
+
+- You have platform administrator permissions and an active ACP CLI (`kubectl`) session on the `global` cluster.
+
+## Unregistering from Alauda Hyperflux
+
+Remove the Signal Correlation ConfigMaps from Alauda Hyperflux first. Otherwise, Alauda Hyperflux keeps referring to ConfigMaps that no longer exist after the `SignalCorrelation` resource is deleted. See [Unregistering](../using/integrating-with-hyperflux.mdx#unregistering).
+
+## Deleting the instance
+
+1. Delete the `SignalCorrelation` resource:
+
+    ```bash {name=uninstall:delete-instance}
+    kubectl delete signalcorrelation signal-correlation --ignore-not-found
+    ```
+
+    The Operator generated the Signal Correlation Deployment, its configuration, its serving certificate, and the ConfigMaps for Alauda Hyperflux from this resource. Kubernetes deletes them together with the resource.
+
+2. Wait for the Deployment to be deleted:
+
+    ```bash {name=uninstall:wait-deployment-deleted}
+    kubectl -n signal-correlation-system wait --for=delete deployment/signal-correlation --timeout=5m
+    ```
+
+## Uninstalling the Operator
+
+### Uninstalling via the web console
+
+1. In the web console, navigate to **Administrator**, select the `global` cluster, and then select **Marketplace** > **OperatorHub**.
+2. Open **Alauda Container Platform Signal Correlation**.
+3. Click **Uninstall**, and confirm.
+
+### Uninstalling via the CLI
+
+1. Delete the subscription:
+
+    ```bash {name=uninstall:delete-subscription}
+    kubectl -n signal-correlation-operator delete subscription signal-correlation-operator --ignore-not-found
+    ```
+
+2. Delete the ClusterServiceVersion (CSV) of the Operator, if it still exists:
+
+    ```bash {name=uninstall:delete-csv}
+    kubectl -n signal-correlation-operator get csv -o name | grep signal-correlation-operator | xargs -r kubectl -n signal-correlation-operator delete
+    ```
+
+## Deleting the namespaces
+
+```bash {name=uninstall:delete-namespace-system}
+kubectl delete namespace signal-correlation-system --ignore-not-found
+```
+
+```bash {name=uninstall:delete-namespace-operator}
+kubectl delete namespace signal-correlation-operator --ignore-not-found
+```
+
+The `signal-correlation-system` namespace also contains the Secrets that you created, such as the ClickHouse credentials.
+
+## Deleting the custom resource definition
+
+Uninstalling the Operator keeps the `SignalCorrelation` CRD. Deleting it is optional:
+
+```bash {name=uninstall:delete-crd}
+kubectl delete crd signalcorrelations.signalcorrelation.alauda.io --ignore-not-found
+```
