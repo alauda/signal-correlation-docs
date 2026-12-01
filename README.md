@@ -18,3 +18,14 @@ $ yarn install
 - `yarn dev`: Start the local development server, file modifications will update in real-time. (**Note:** Left navigation bar related modifications require restarting the service)
 - `yarn build`: Build production environment code, static files will be generated in the `dist` directory after build completion
 - `yarn serve`: Preview the built static files locally
+
+## Documentation Updates
+
+When a new version of the Signal Correlation Operator is released, compare the following content with the [signal-correlation-operator](https://github.com/alauda/signal-correlation-operator) repository and update it:
+
+| Content | Location in this repository | Source |
+| --- | --- | --- |
+| Generated Alauda Hyperflux MCP ConfigMap | `docs/en/using/integrating-with-hyperflux.mdx` | `serversYAML` in `internal/controller/resources.go` |
+| `SignalCorrelation` CRD | `docs/shared/crds/` | `config/crd/bases/` |
+| MCP tool table | `docs/en/using/integrating-with-hyperflux.mdx` | MCP tools of the bundled korrel8r |
+| Version numbers | `docs/en/about/release-notes/` | Operator and korrel8r release versions |
