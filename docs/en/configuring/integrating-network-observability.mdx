@@ -13,6 +13,8 @@ Signal Correlation reaches the ClickHouse of a cluster in one of two ways:
 
 In both cases, Signal Correlation logs in to ClickHouse with a user and a password that you provide.
 
+Signal Correlation only reads flow logs. We recommend that you use a read-only ClickHouse user that can access only the `netobserv` database, instead of the user that writes the flows.
+
 **Prerequisites**
 
 - Alauda Container Platform Network Observability v1.11.6 or later is deployed with ClickHouse on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />. The examples on this page use the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace from that page.
