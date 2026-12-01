@@ -3,3 +3,69 @@ weight: 90
 ---
 
 # Resources and Scheduling
+
+The settings on this page are optional. Change them through the `SignalCorrelation` resource. The Operator overwrites manual changes to the Deployment and to the configuration that it generates.
+
+## Resources
+
+`spec.deployment` controls the Signal Correlation Deployment:
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `replicas` | `1` | The number of replicas. |
+| `resources` | Requests: CPU `100m`, memory `256Mi`. Limits: CPU `2`, memory `1Gi`. | The resources of the container. When you set this field, it replaces the defaults instead of being merged with them. |
+| `goMemLimit` | 90% of the memory limit | The soft memory limit of the service (`GOMEMLIMIT`). It must be greater than 0 and not exceed the memory limit. If you set `resources` without a memory limit and do not set `goMemLimit`, no soft limit is set. |
+
+Memory use grows with the number of correlation searches that run at the same time. If several administrators use the AI assistant at the same time, increase the memory limit.
+
+```yaml
+spec:
+  deployment:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+```
+
+Changing `resources` or `goMemLimit` restarts the service.
+
+## Scheduling
+
+`spec.deployment.tolerations` and `spec.deployment.nodeSelector` are copied to the Signal Correlation Pod. If they are empty in the resource, values added to the Deployment by hand are removed.
+
+If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, add a toleration. Otherwise, the Pod stays `Pending`:
+
+```yaml
+spec:
+  deployment:
+    tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+```
+
+The scheduling of the Operator Pod itself is set in its subscription when you install it. See [Installing the Operator](../installing/installing-the-operator.mdx).
+
+## Tuning
+
+All fields are optional. The CRD rejects values outside the listed ranges.
+
+| Field | Default | Range | Description |
+| --- | --- | --- | --- |
+| `spec.deployment.logLevel` | `0` | 0–9 | Log level: 0 for notices and errors, 1 for information and warnings, 2 for debugging, 3 for every request, and higher for more detail. Changing it restarts the service. |
+| `spec.session.mcpTimeout` | `1h` | ≥ 1s | The idle timeout of an MCP session. |
+| `spec.authentication.cacheTTL` | `5m` | ≥ 1s | How long a positive platform administrator check is cached. Revoking administrator permissions takes effect after at most this time. |
+| `spec.authentication.denyCacheTTL` | `30s`, at most `cacheTTL` | ≥ 1s | How long a negative platform administrator check is cached. Granting administrator permissions takes effect after at most this time. |
+| `spec.stores.k8s.maskSecrets` | `true` | Boolean | Replaces the values of Secrets in query results with `***`. Set it to `false` only if you need the values. |
+| `spec.stores.trace.maxSearchDepth` | `1500` | 1–10000 | The maximum number of traces searched per service. |
+| `spec.stores.trace.searchConcurrency` | `4` | 1–64 | The maximum number of concurrent searches sent to Jaeger per cluster. Decrease it if Jaeger runs short of memory. |
+| `spec.tuning.totalLimit` | `0` (no limit) | ≥ 0 | The maximum number of objects kept in one correlation search. |
+| `spec.tuning.totalQueryLimit` | `0` (no limit) | ≥ 0 | The maximum number of queries run in one correlation search. |
+| `spec.tuning.memoryLimit` | `GOMEMLIMIT`, or the memory limit of the container | A quantity, such as `900Mi`. A negative value disables the protection. | The memory limit used by the memory pressure protection. |
+| `spec.tuning.memoryPressureLimit` | `80` | 1–100 | The percentage of `memoryLimit` at which running searches are canceled. |
+| `spec.tuning.memoryPressureReset` | `memoryPressureLimit` − 10 | 1–99, less than `memoryPressureLimit` | The percentage of `memoryLimit` below which the memory pressure ends. |
+| `spec.tuning.requestTimeout` | No timeout | ≥ 1s | Requests that run longer are canceled. |
+| `spec.tuning.storeRetryInterval` | `10s` | ≥ 1s | The minimum interval between attempts to recreate a store that failed to load. |

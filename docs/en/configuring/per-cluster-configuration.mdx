@@ -4,4 +4,76 @@ weight: 50
 
 # Per-Cluster Configuration
 
+Signal Correlation runs on the `global` cluster and queries every cluster through the platform. Clusters often differ: one cluster has Distributed Tracing and another does not, or the ClickHouse of one cluster runs elsewhere. The `trace` and `netflow` domains therefore accept per-cluster settings.
+
+## Default and per-cluster values
+
+The `trace` and `netflow` stores have two levels:
+
+- `default`: values for every cluster. A value can contain the `{cluster}` placeholder, which Signal Correlation replaces with the name of the cluster that is queried.
+- `clusters.<cluster>`: values that override `default` for one cluster.
+
+For example:
+
+```yaml
+spec:
+  stores:
+    netflow:
+      credentialsSecret: signal-correlation-netflow
+      default:
+        clickhouse: https://erebus.cpaas-system.svc/kubernetes/{cluster}/api/v1/namespaces/cpaas-system/services/clickhouse-netobserv:8123/proxy/
+        table: netobserv.flow_logs_{cluster}
+        user: signal_correlation
+      clusters:
+        business-1:
+          clickhouse: https://clickhouse.business-1.example.com:8443 # [!code callout]
+        business-2:
+          enabled: false # [!code callout]
+```
+
+<Callouts>
+  1. `business-1` uses a direct ClickHouse address. The other values come from `default`.
+  2. `business-2` has no `netflow` domain.
+</Callouts>
+
+The keys that can be overridden per cluster are:
+
+| Store | Keys |
+| --- | --- |
+| `trace` | `jaeger`, `enabled` |
+| `netflow` | `clickhouse`, `table`, `user`, `enabled` |
+
+The other `trace` and `netflow` settings, such as `tls` and `credentialsSecret`, apply to all clusters.
+
 ## Disabling a data source for a cluster \{#disabling-a-cluster}
+
+Set `enabled: false` under `clusters.<cluster>` for each cluster where the backend of a domain is not installed:
+
+```yaml
+spec:
+  stores:
+    trace:
+      clusters:
+        global:
+          enabled: false
+```
+
+- `enabled` can only be set under `clusters.<cluster>`. To disable a domain for all clusters, remove its store from `spec.stores`.
+- A domain that is disabled for a cluster is not listed by `list_domains` for that cluster. When the AI assistant asks for its data, Signal Correlation answers that the data source is not available on the cluster, so the assistant does not conclude that there is no problem.
+- If you do not disable a domain for a cluster without its backend, queries for the cluster fail with an error saying that the backend may not be installed or reachable.
+
+## Limiting the clusters that can be queried
+
+`spec.clusters` controls which clusters can be queried:
+
+| Field | Description |
+| --- | --- |
+| `defaultCluster` | The cluster that is queried when a request does not name a cluster. If it is empty, such requests are rejected. Alauda Hyperflux always names the cluster of the current page. |
+| `allowed` | The clusters that can be queried. An empty list means that all clusters can be queried. A request for another cluster is rejected. |
+
+```yaml
+spec:
+  clusters:
+    defaultCluster: global
+    allowed: [global, business-1, business-2]
+```
