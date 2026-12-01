@@ -23,7 +23,7 @@ spec:
       default:
         clickhouse: https://erebus.cpaas-system.svc/kubernetes/{cluster}/api/v1/namespaces/cpaas-system/services/clickhouse-netobserv:8123/proxy/
         table: netobserv.flow_logs_{cluster}
-        user: signal_correlation
+        user: <ClickHouse user>
       clusters:
         business-1:
           clickhouse: https://clickhouse.business-1.example.com:8443 # [!code callout]
@@ -69,7 +69,7 @@ spec:
 | Field | Description |
 | --- | --- |
 | `defaultCluster` | The cluster that is queried when a request does not name a cluster. If it is empty, such requests are rejected. Alauda Hyperflux always names the cluster of the current page. |
-| `allowed` | The clusters that can be queried. An empty list means that all clusters can be queried. A request for another cluster is rejected. |
+| `allowed` | The clusters that can be queried. An empty list means that all clusters can be queried. A request for another cluster is rejected. If you set it, `defaultCluster` must be in the list; otherwise, the `Valid` condition reports `InvalidSpec`. |
 
 ```yaml
 spec:

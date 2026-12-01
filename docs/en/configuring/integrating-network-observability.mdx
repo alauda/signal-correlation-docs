@@ -19,29 +19,6 @@ In both cases, Signal Correlation logs in to ClickHouse with a user and a passwo
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
 - `jq` is installed on your workstation.
 
-## ClickHouse user
-
-Signal Correlation only reads flow logs. We recommend that you create a read-only ClickHouse user that can access only the `netobserv` database, instead of using the user that writes the flows.
-
-If ClickHouse is deployed with the ClickHouse Operator as described on the Network Observability page, add the user to the `ClickHouseInstallation` resource, for example:
-
-```yaml
-spec:
-  configuration:
-    profiles:
-      signal_correlation/readonly: "1"
-    users:
-      signal_correlation/password_sha256_hex: <SHA256_HEX_PASSWORD>
-      signal_correlation/profile: signal_correlation
-      signal_correlation/allow_databases/database:
-        - netobserv
-      signal_correlation/networks/ip:
-        - 0.0.0.0/0
-        - ::/0
-```
-
-Generate `<SHA256_HEX_PASSWORD>` with `printf '%s' '<password>' | sha256sum`.
-
 ## Credentials \{#credentials}
 
 Signal Correlation reads the ClickHouse password of each cluster from a Secret in the `signal-correlation-system` namespace. The key is `<cluster>.ck-auth`, where `<cluster>` is the cluster name as shown on the platform.
@@ -140,6 +117,8 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
     ```bash {name=config-netflow:wait-ready}
     kubectl wait signalcorrelation/signal-correlation --for=condition=Ready --timeout=5m
     ```
+
+    If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
 2. Call `list_domains` for the workload cluster, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to `${CLUSTER}`. The output includes `netflow`.
 

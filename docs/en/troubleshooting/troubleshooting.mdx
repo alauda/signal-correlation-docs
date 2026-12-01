@@ -111,7 +111,7 @@ kubectl -n signal-correlation-system logs deployment/signal-correlation
 
 To get more detail, increase `spec.deployment.logLevel`, for example to `2` for debugging or `3` to log every request. Changing it restarts the service. Set it back to `0` when you are done:
 
-```bash
+```bash {name=troubleshooting:set-log-level}
 kubectl patch signalcorrelation signal-correlation --type merge -p '{"spec":{"deployment":{"logLevel":2}}}'
 ```
 

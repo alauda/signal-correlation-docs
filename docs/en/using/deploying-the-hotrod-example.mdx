@@ -389,7 +389,7 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
         rules:
         - alert: HotRODFrontendBusy
           expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace="hotrod-front",pod=~"frontend-.*",container!=""}[5m])) > 0
-          for: 1m
+          for: 0s
           labels: # [!code callout]
             alert_cluster: ${CLUSTER}
             alert_indicator: custom
@@ -418,7 +418,7 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
 
 **Verification**
 
-Within about five minutes, the alert `HotRODFrontendBusy` is firing. The platform first synchronizes the rule to its monitoring, and the alert then stays pending for one minute. You can see the alert in the alert pages of the web console for the workload cluster.
+The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. You can see the alert in the alert pages of the web console for the workload cluster.
 
 ## Next steps
 

@@ -55,6 +55,8 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
     kubectl wait signalcorrelation/signal-correlation --for=condition=Ready --timeout=5m
     ```
 
+    If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
+
 2. Call `list_domains` for a workload cluster with tracing, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to the name of the cluster. The output includes `trace`.
 
 For the limits of trace queries, see [Limitations](../using/limitations.mdx).

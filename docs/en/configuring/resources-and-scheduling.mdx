@@ -56,6 +56,7 @@ All fields are optional. The CRD rejects values outside the listed ranges.
 | Field | Default | Range | Description |
 | --- | --- | --- | --- |
 | `spec.deployment.logLevel` | `0` | 0–9 | Log level: 0 for notices and errors, 1 for information and warnings, 2 for debugging, 3 for every request, and higher for more detail. Changing it restarts the service. |
+| `spec.session.timeout` | `30m` | ≥ 1s | How long the idle session of a user is kept before it is removed. |
 | `spec.session.mcpTimeout` | `1h` | ≥ 1s | The idle timeout of an MCP session. |
 | `spec.authentication.cacheTTL` | `5m` | ≥ 1s | How long a positive platform administrator check is cached. Revoking administrator permissions takes effect after at most this time. |
 | `spec.authentication.denyCacheTTL` | `30s`, at most `cacheTTL` | ≥ 1s | How long a negative platform administrator check is cached. Granting administrator permissions takes effect after at most this time. |

@@ -26,6 +26,8 @@ The `log` domain returns the application logs of containers. Logs are selected b
 
 ## Traces \{#traces}
 
+The `trace` domain requires Distributed Tracing in multi-tenant mode. For clusters without it, disable the `trace` domain. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
+
 The `trace` domain supports a subset of TraceQL: conditions joined with `&&`, each of which is an attribute equal to a value, `status`, `kind`, or a comparison of `duration`. Other expressions are rejected.
 
 ## Network flows \{#network-flows}
