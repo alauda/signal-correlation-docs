@@ -1,0 +1,16 @@
+{
+  "packageManager": "yarn@4.9.4",
+  "scripts": {
+    "dev": "doom dev --port 5555",
+    "build": "doom build",
+    "lint": "doom lint",
+    "prepare": "simple-git-hooks",
+    "serve": "doom serve",
+    "translate": "doom translate"
+  },
+  "devDependencies": {
+    "@alauda/doom": "^1.18.2",
+    "simple-git-hooks": "^2.13.1"
+  },
+  "simple-git-hooks": {}
+}
