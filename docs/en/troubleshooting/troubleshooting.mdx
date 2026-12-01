@@ -95,6 +95,14 @@ kubectl get signalcorrelation signal-correlation \
 
 **Solution**: Add the key. If the ClickHouse user has no password, set an empty value. See [Credentials](../configuring/integrating-network-observability.mdx#credentials).
 
+### Network flows are denied through the service proxy
+
+**Symptom**: Queries of the `netflow` domain fail with `the current user is not allowed to access the ClickHouse service of this cluster through the service proxy`.
+
+**Cause**: Through the service proxy, Signal Correlation uses the token of the user who asks. The workload cluster denied that user the `services/proxy` permission on the ClickHouse service.
+
+**Solution**: Ask as a platform administrator, and check that platform administrators keep their permissions on the workload cluster.
+
 ## Viewing the logs
 
 ```bash {name=troubleshooting:get-logs}

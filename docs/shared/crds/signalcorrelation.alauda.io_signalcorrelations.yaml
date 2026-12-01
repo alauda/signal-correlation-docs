@@ -446,8 +446,9 @@ spec:
                         type: object
                       credentialsSecret:
                         description: |-
-                          credentialsSecret is the name of a Secret in namespace signal-correlation-system that holds the database
-                          credentials. Per-cluster credentials use keys such as <cluster>.ck-auth in the Secret.
+                          credentialsSecret is the name of a Secret in namespace signal-correlation-system that holds the ClickHouse key
+                          of each cluster in key <cluster>.ck-auth (an empty value means no password). Requests through the erebus
+                          service proxy use the requesting user's own token for the proxy, so no service account token is needed.
                         maxLength: 253
                         pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
                         type: string
