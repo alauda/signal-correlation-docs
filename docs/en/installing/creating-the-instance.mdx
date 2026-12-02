@@ -54,7 +54,7 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     <Callouts>
       1. The name must be `signal-correlation`. The resource has no namespace.
       2. The address of the platform authentication service in the `global` cluster. Keep the default value. Each request is authenticated with the token of the user who sends it.
-      3. The cluster that is queried when a request does not name a cluster. Alauda Hyperflux names the cluster on the pages of a namespace, but not on the pages of the **Administrator** view.
+      3. The cluster that is queried when a request does not name a cluster.
       4. One entry per domain. The addresses are the platform API addresses in the `global` cluster. Keep the default values. A domain without an entry is disabled.
       5. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the MCP server configuration for Alauda Hyperflux.
       6. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the skill for Alauda Hyperflux. It must differ from `mcpConfigMap`.

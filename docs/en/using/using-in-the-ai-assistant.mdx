@@ -13,7 +13,7 @@ After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses
 
 ## Asking a question
 
-1. In the web console, open a page of the namespace that you want to ask about in the **Alauda Container Platform** view, for example `hotrod-front` on the workload cluster where HotROD runs. Signal Correlation queries the cluster of that namespace. Pages of the **Administrator** view do not pass a cluster, so Signal Correlation queries the cluster in `spec.clusters.defaultCluster`, which is `global` in the [minimal configuration](../installing/creating-the-instance.mdx#minimal-cr).
+1. In the web console, open a page that is related to your question, for example the `hotrod-front` namespace on the workload cluster where HotROD runs. Signal Correlation usually queries the cluster of the current page.
 2. Click the **Alauda Hyperflux** icon at the lower right of the page. The assistant opens in a sidebar.
 3. Describe the symptom. The assistant knows the namespace and the workload of the current page. Name them in the question only when you ask about another namespace or workload.
 
