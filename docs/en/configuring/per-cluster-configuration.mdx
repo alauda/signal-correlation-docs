@@ -68,7 +68,7 @@ spec:
 
 | Field | Description |
 | --- | --- |
-| `defaultCluster` | The cluster that is queried when a request does not name a cluster. If it is empty, such requests are rejected. Alauda Hyperflux always names the cluster of the current page. |
+| `defaultCluster` | The cluster that is queried when a request does not name a cluster. If it is empty, such requests are rejected. Alauda Hyperflux names the cluster on the pages of a namespace, but not on the pages of the **Administrator** view. |
 | `allowed` | The clusters that can be queried. An empty list means that all clusters can be queried. A request for another cluster is rejected. If you set it, `defaultCluster` must be in the list; otherwise, the `Valid` condition reports `InvalidSpec`. |
 
 ```yaml

@@ -38,7 +38,7 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
     X-Cluster-Name: acp_cluster
 ```
 
-- `forward_headers` passes the token of the current user and the cluster of the current page to Signal Correlation with every tool call. Signal Correlation therefore queries the cluster that the user is looking at, with the permissions of that user.
+- `forward_headers` passes the token of the current user to Signal Correlation with every tool call, and on the pages of a namespace also the cluster of that namespace. Signal Correlation queries that cluster with the permissions of the user. Without a cluster, it queries the cluster in `spec.clusters.defaultCluster`.
 - Do not add static `headers` to this configuration, and do not edit the ConfigMap. The Operator restores its content.
 
 ## Registering via the web console
