@@ -31,11 +31,6 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     metadata:
       name: signal-correlation # [!code callout]
     spec:
-      deployment:
-        tolerations: # [!code callout]
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
       authentication:
         erebus: https://erebus.cpaas-system.svc # [!code callout]
         identityCluster: global
@@ -58,13 +53,25 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
 
     <Callouts>
       1. The name must be `signal-correlation`. The resource has no namespace.
-      2. Lets the Pod run on nodes with the `node-role.kubernetes.io/control-plane:NoSchedule` taint, which the nodes of the `global` cluster may carry. Without it, the Pod stays `Pending` on such nodes. It has no effect on nodes without the taint.
-      3. The address of the platform authentication service in the `global` cluster. Keep the default value. Each request is authenticated with the token of the user who sends it.
-      4. The cluster that is queried when a request does not name a cluster. Alauda Hyperflux always names the cluster of the current page.
-      5. One entry per domain. The addresses are the platform API addresses in the `global` cluster. Keep the default values. A domain without an entry is disabled.
-      6. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the MCP server configuration for Alauda Hyperflux.
-      7. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the skill for Alauda Hyperflux. It must differ from `mcpConfigMap`.
+      2. The address of the platform authentication service in the `global` cluster. Keep the default value. Each request is authenticated with the token of the user who sends it.
+      3. The cluster that is queried when a request does not name a cluster. Alauda Hyperflux always names the cluster of the current page.
+      4. One entry per domain. The addresses are the platform API addresses in the `global` cluster. Keep the default values. A domain without an entry is disabled.
+      5. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the MCP server configuration for Alauda Hyperflux.
+      6. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the skill for Alauda Hyperflux. It must differ from `mcpConfigMap`.
     </Callouts>
+
+    :::note
+    If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
+
+    ```yaml
+    spec:
+      deployment:
+        tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+    ```
+    :::
 
 3. Create the resource:
 

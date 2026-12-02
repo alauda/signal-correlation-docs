@@ -97,19 +97,26 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
       source: platform
       sourceNamespace: cpaas-system
       startingCSV: signal-correlation-operator.v1.0.0 # [!code callout]
-      config:
-        tolerations: # [!code callout]
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
     ```
 
     <Callouts>
       1. An empty value installs the Operator for all namespaces, which is the only supported mode.
       2. `Manual` requires you to approve each installation and upgrade.
       3. The version to install. Use a CSV name from the output of step 1.
-      4. Lets the Operator Pod run on nodes with the `node-role.kubernetes.io/control-plane:NoSchedule` taint, which the nodes of the `global` cluster may carry. It has no effect on nodes without the taint.
     </Callouts>
+
+    :::note
+    If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, add the following toleration to `spec` in the file. Otherwise, the Operator Pod stays `Pending`:
+
+    ```yaml
+    spec:
+      config:
+        tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+    ```
+    :::
 
 5. Create the subscription:
 
