@@ -18,7 +18,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 - Multi-tenant distributed tracing is installed on the workload cluster, and Signal Correlation is configured for it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
 - Optional: Network Observability is installed on the workload cluster and configured for Signal Correlation. See [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
 - `kubectl` is connected to the workload cluster.
-- The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `library/busybox:1.36` from Docker Hub. In an offline environment, synchronize the two images to a registry that the cluster can reach, keeping the repository paths, and set `REGISTRY` to that registry in the next step.
+- The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `curlimages/curl:8.16.0`. In an offline environment, synchronize the two images to a registry that the cluster can reach, and set `HOTROD_IMAGE` and `CURL_IMAGE` to the synchronized images in the next step.
 - GNU `envsubst` is installed on your workstation.
 
 ## Deploying HotROD
@@ -29,11 +29,12 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     ```bash
     export CLUSTER="<workload cluster name>"
-    export JAEGER_NS="<namespace of distributed tracing>"
-    export REGISTRY="docker.io"
+    export HOTROD_IMAGE="jaegertracing/example-hotrod:2.23.0"
+    export CURL_IMAGE="curlimages/curl:8.16.0"
+    export OTLP_ENDPOINT="http://otel-collector.jaeger-system.svc.cluster.local:4318"
     ```
 
-    `JAEGER_NS` is the namespace where the platform OpenTelemetry Collector of distributed tracing runs, for example `jaeger-system`.
+    `OTLP_ENDPOINT` is the OTLP HTTP endpoint of the platform OpenTelemetry Collector of distributed tracing. The example is the address of the default deployment.
 
 2. Create the namespaces:
 
@@ -69,7 +70,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
               type: RuntimeDefault
           containers:
           - name: hotrod
-            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            image: ${HOTROD_IMAGE}
             args:
             - frontend
             - --customer-service-hostname=customer.hotrod-front.svc
@@ -77,7 +78,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
             - --driver-service-hostname=driver.hotrod-back.svc
             env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+              value: ${OTLP_ENDPOINT}
             ports:
             - containerPort: 8080
             securityContext:
@@ -126,12 +127,12 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
               type: RuntimeDefault
           containers:
           - name: hotrod
-            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            image: ${HOTROD_IMAGE}
             args:
             - customer
             env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+              value: ${OTLP_ENDPOINT}
             ports:
             - containerPort: 8081
             securityContext:
@@ -180,11 +181,11 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
               type: RuntimeDefault
           containers:
           - name: loadgen
-            image: ${REGISTRY}/library/busybox:1.36
+            image: ${CURL_IMAGE}
             command:
             - sh
             - -c
-            - while true; do for c in 123 392 731 567; do wget -q -O /dev/null "http://frontend:8080/dispatch?customer=$c&nonse=$RANDOM"
+            - while true; do for c in 123 392 731 567; do curl -sf -o /dev/null "http://frontend:8080/dispatch?customer=$c&nonse=$RANDOM"
               && echo "ok customer=$c" || echo "fail customer=$c"; sleep 5; done; done
             securityContext:
               allowPrivilegeEscalation: false
@@ -224,12 +225,12 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
               type: RuntimeDefault
           containers:
           - name: hotrod
-            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            image: ${HOTROD_IMAGE}
             args:
             - route
             env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+              value: ${OTLP_ENDPOINT}
             ports:
             - containerPort: 8083
             securityContext:
@@ -278,12 +279,12 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
               type: RuntimeDefault
           containers:
           - name: hotrod
-            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            image: ${HOTROD_IMAGE}
             args:
             - driver
             env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+              value: ${OTLP_ENDPOINT}
             ports:
             - containerPort: 8082
             securityContext:
@@ -315,36 +316,24 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 5. Deploy HotROD:
 
     ```bash {name=hotrod:apply-hotrod-front}
-    envsubst '${REGISTRY} ${JAEGER_NS}' < hotrod-front.yaml | kubectl apply -f -
+    envsubst '${HOTROD_IMAGE} ${CURL_IMAGE} ${OTLP_ENDPOINT}' < hotrod-front.yaml | kubectl apply -f -
     ```
 
     ```bash {name=hotrod:apply-hotrod-back}
-    envsubst '${REGISTRY} ${JAEGER_NS}' < hotrod-back.yaml | kubectl apply -f -
+    envsubst '${HOTROD_IMAGE} ${CURL_IMAGE} ${OTLP_ENDPOINT}' < hotrod-back.yaml | kubectl apply -f -
     ```
 
-    The variable list makes `envsubst` replace only `REGISTRY` and `JAEGER_NS`, and keep the shell variables of the `loadgen` command.
+    The variable list makes `envsubst` replace only `HOTROD_IMAGE`, `CURL_IMAGE`, and `OTLP_ENDPOINT`, and keep the shell variables of the `loadgen` command.
 
 **Verification**
 
 1. Wait for the workloads to become available:
 
-    ```bash {name=hotrod:wait-frontend}
+    ```bash {name=hotrod:wait-workloads}
     kubectl -n hotrod-front rollout status deployment/frontend --timeout=5m
-    ```
-
-    ```bash {name=hotrod:wait-customer}
     kubectl -n hotrod-front rollout status deployment/customer --timeout=5m
-    ```
-
-    ```bash {name=hotrod:wait-loadgen}
     kubectl -n hotrod-front rollout status deployment/loadgen --timeout=5m
-    ```
-
-    ```bash {name=hotrod:wait-route}
     kubectl -n hotrod-back rollout status deployment/route --timeout=5m
-    ```
-
-    ```bash {name=hotrod:wait-driver}
     kubectl -n hotrod-back rollout status deployment/driver --timeout=5m
     ```
 
@@ -434,10 +423,6 @@ Ask the AI assistant about HotROD. See [Using Signal Correlation in the AI Assis
 
 2. Delete the namespaces:
 
-    ```bash {name=hotrod:delete-namespace-front}
-    kubectl delete namespace hotrod-front --ignore-not-found
-    ```
-
-    ```bash {name=hotrod:delete-namespace-back}
-    kubectl delete namespace hotrod-back --ignore-not-found
+    ```bash {name=hotrod:delete-namespaces}
+    kubectl delete namespace hotrod-front hotrod-back --ignore-not-found
     ```

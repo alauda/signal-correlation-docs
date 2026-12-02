@@ -32,7 +32,7 @@ kubectl get signalcorrelation signal-correlation \
 
 **Symptom**: The Signal Correlation Pod or the Operator Pod stays `Pending`.
 
-**Cause**: The nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, and the Pod has no toleration for it.
+**Cause**: All nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, and the Pod has no toleration for it.
 
 **Solution**:
 
@@ -79,21 +79,13 @@ kubectl get signalcorrelation signal-correlation \
 
 **Solution**: Check the address. For a cluster without the backend, disable the domain for that cluster. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
 
-### Certificate errors
-
-**Symptom**: Queries fail with `x509: certificate signed by unknown authority`, or with a message saying that the backend is reachable but its TLS certificate cannot be verified.
-
-**Cause**: The backend uses a certificate from a CA that Signal Correlation does not trust.
-
-**Solution**: Add the CA with `caSecret`, or set `insecureSkipVerify`. See [Configuring TLS](../configuring/tls.mdx).
-
 ### Missing ClickHouse credentials
 
 **Symptom**: Queries of the `netflow` domain for a cluster fail with `netflow is not connected for this cluster: credential "<cluster>.ck-auth" is missing`.
 
 **Cause**: The credentials Secret has no `<cluster>.ck-auth` key for the cluster.
 
-**Solution**: Add the key. If the ClickHouse user has no password, set an empty value. See [Credentials](../configuring/integrating-network-observability.mdx#credentials).
+**Solution**: Add the key. See [Credentials](../configuring/integrating-network-observability.mdx#credentials).
 
 ### Network flows are denied through the service proxy
 

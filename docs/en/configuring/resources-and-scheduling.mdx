@@ -34,9 +34,9 @@ Changing `resources` or `goMemLimit` restarts the service.
 
 ## Scheduling
 
-`spec.deployment.tolerations` and `spec.deployment.nodeSelector` are copied to the Signal Correlation Pod. If they are empty in the resource, values added to the Deployment by hand are removed.
+`spec.deployment.tolerations` and `spec.deployment.nodeSelector` are copied to the Signal Correlation Pod.
 
-If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, add a toleration. Otherwise, the Pod stays `Pending`:
+If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, add a toleration. Otherwise, the Pod stays `Pending`:
 
 ```yaml
 spec:
