@@ -38,11 +38,12 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
     X-Cluster-Name: acp_cluster
 ```
 
-- `forward_headers` passes the token of the current user and the cluster of the current page to Signal Correlation with every tool call. Signal Correlation therefore queries the cluster that the user is looking at, with the permissions of that user.
-- `tls_verify: false` makes the assistant connect over TLS without verifying the serving certificate.
+- `forward_headers` passes the token of the current user and the cluster from the web console, usually the cluster of the current page, to Signal Correlation with every tool call. Signal Correlation queries that cluster with the permissions of the user. If no cluster is passed, it queries the cluster in `spec.clusters.defaultCluster`.
 - Do not add static `headers` to this configuration, and do not edit the ConfigMap. The Operator restores its content.
 
-## Registering the MCP server \{#registering-mcp}
+## Registering via the web console
+
+### Registering the MCP server \{#registering-mcp}
 
 **Procedure**
 
@@ -53,7 +54,7 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
 
 For details about external MCP servers, see <ExternalSiteLink name="hyperflux" href="/how-to/configure-external-mcp.html" children="Configure External MCP Servers" />.
 
-## Registering the skill \{#registering-skill}
+### Registering the skill \{#registering-skill}
 
 **Procedure**
 
@@ -68,10 +69,6 @@ For details about skills, see <ExternalSiteLink name="hyperflux" href="/how-to/c
 ## Registering via the CLI
 
 Instead of the form, you can register both ConfigMaps in the `ModuleInfo` resource of the Alauda Hyperflux Cluster Plugin. The commands use `jq`.
-
-:::warning
-Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an object with a `cmName` field. If an entry is a plain string, the `ModuleInfo` resource becomes `Failed`.
-:::
 
 **Procedure**
 
@@ -94,7 +91,7 @@ Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an obje
     kubectl patch moduleinfo "${MODULEINFO}" --type merge -p "${PATCH}"
     ```
 
-3. Wait until the Cluster Plugin has added the two ConfigMaps to the Alauda Hyperflux Deployment, for up to 10 minutes:
+3. Wait until the Cluster Plugin has added the two ConfigMaps to the Alauda Hyperflux Deployment:
 
     ```bash {name=hyperflux:wait-configmaps-mounted}
     for i in $(seq 1 120); do
@@ -162,9 +159,11 @@ kubectl -n cpaas-system rollout status deployment/smart-doc --timeout=10m
 
 ## Unregistering \{#unregistering}
 
+### Unregistering via the web console
+
 In the **Update** dialog of the **Alauda Hyperflux** Cluster Plugin, remove `signal-correlation-mcp` from **Extra MCP Servers ConfigMaps** and `signal-correlation-skill` from **Skills ConfigMaps**, and click **Update**.
 
-Via the CLI:
+### Unregistering via the CLI
 
 ```bash {name=hyperflux:unregister}
 export MODULEINFO=$(kubectl get moduleinfo -l cpaas.io/module-name=alauda-hyperflux,cpaas.io/cluster-name=global -o jsonpath='{.items[0].metadata.name}')

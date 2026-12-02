@@ -17,16 +17,15 @@ Signal Correlation only reads flow logs. We recommend that you use a read-only C
 
 **Prerequisites**
 
-- Alauda Container Platform Network Observability v1.11.6 or later is deployed with ClickHouse on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />. The examples on this page use the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace from that page.
+- Alauda Container Platform Network Observability v1.11.6 or later is deployed on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />.
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
 - `jq` and GNU `envsubst` are installed on your workstation.
 
 ## Credentials \{#credentials}
 
-Signal Correlation reads the ClickHouse password of each cluster from a Secret in the `signal-correlation-system` namespace. The key is `<cluster>.ck-auth`, where `<cluster>` is the cluster name as shown on the platform.
+For each cluster, Signal Correlation reads the password of the ClickHouse that the Network Observability of the cluster uses from a Secret in the `signal-correlation-system` namespace. The key is `<cluster>.ck-auth`, where `<cluster>` is the cluster name as shown on the platform.
 
 - The key must exist for every cluster with the `netflow` domain enabled. Without it, queries for the cluster fail.
-- If the user has no password, set the value to an empty string.
 - Changes to the Secret take effect on the next query. No restart is needed.
 
 **Procedure**
