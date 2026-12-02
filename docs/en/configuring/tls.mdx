@@ -36,11 +36,11 @@ Each group of backends has its own `tls` setting:
 
 | Field | Applies to | Trusted by default |
 | --- | --- | --- |
-| `spec.authentication.tls` | The platform authentication service and the platform cluster API, including the `k8s` and `log` domains and `netflow` through the cluster API proxy | System root certificates and the cluster CA of the Pod |
+| `spec.authentication.tls` | The platform authentication service and the platform cluster API, including the `k8s` domain, the Pod lookup of the `log` domain, and `netflow` through the cluster API proxy | System root certificates and the cluster CA of the Pod |
 | `spec.stores.trace.tls` | The Jaeger query address of the `trace` domain | System root certificates |
 | `spec.stores.netflow.tls` | Direct ClickHouse addresses of the `netflow` domain | System root certificates |
 
-The default configuration on this site is:
+The examples in this documentation use:
 
 - The platform authentication service in the `global` cluster: no `tls` setting. Its certificate is issued by the cluster CA, which the Pod trusts.
 - The `trace` domain and direct ClickHouse addresses: `insecureSkipVerify: true`. The connection uses TLS but does not verify the server certificate.

@@ -11,6 +11,7 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
 - Alauda Container Platform Distributed Tracing v2.2 or later is installed in multi-tenant mode on each workload cluster that you want to query. See <ExternalSiteLink name="distributed-tracing" href="/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.html" children="Installing Multi-Tenant Tracing with OpenSearch" />.
 - Applications send their spans to the platform OpenTelemetry Collector, which records the namespace and Pod of each span. This is described in the sections about deploying the platform OpenTelemetry Collector and sending trace data to it on the same page. Signal Correlation uses these attributes to relate spans to Pods and workloads.
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
+- GNU `envsubst` is installed on your workstation.
 
 **Procedure**
 
@@ -57,6 +58,6 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
 
     If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
-2. Call `list_domains` for a workload cluster with tracing, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to the name of the cluster. The output includes `trace`.
+2. Run steps 1–6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp), and in step 5 set `X-Cluster-Name` to the name of a workload cluster with tracing. The output includes `trace`.
 
 For the limits of trace queries, see [Limitations](../using/limitations.mdx).

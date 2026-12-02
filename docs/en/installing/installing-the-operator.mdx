@@ -22,10 +22,10 @@ To add the toleration, install the Operator via the CLI.
 **Procedure**
 
 1. In the Alauda Container Platform web console, navigate to **Administrator**.
-2. Select the `global` cluster, and then select **Marketplace** > **OperatorHub**.
+2. Select the `global` cluster in the top navigation bar, and then select **Marketplace** > **OperatorHub**.
 3. Search for **Alauda Container Platform Signal Correlation** and click it.
 4. Click **Install**.
-5. Select the **stable** channel, keep the `signal-correlation-operator` namespace, and click **Install**.
+5. In the install dialog, keep the **stable** channel, select the version to install, keep **Recommended** as the **Installation Location**, which is the `signal-correlation-operator` namespace, and click **Install**.
 
 **Verification**
 
@@ -97,19 +97,26 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
       source: platform
       sourceNamespace: cpaas-system
       startingCSV: signal-correlation-operator.v1.0.0 # [!code callout]
-      config:
-        tolerations: # [!code callout]
-        - key: node-role.kubernetes.io/control-plane
-          operator: Exists
-          effect: NoSchedule
     ```
 
     <Callouts>
       1. An empty value installs the Operator for all namespaces, which is the only supported mode.
       2. `Manual` requires you to approve each installation and upgrade.
       3. The version to install. Use a CSV name from the output of step 1.
-      4. Required only when the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint. Otherwise, remove the `config` section.
     </Callouts>
+
+    :::note
+    If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, add the following toleration to `spec` in the file. Otherwise, the Operator Pod stays `Pending`:
+
+    ```yaml
+    spec:
+      config:
+        tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+    ```
+    :::
 
 5. Create the subscription:
 
