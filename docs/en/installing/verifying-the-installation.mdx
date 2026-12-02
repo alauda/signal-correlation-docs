@@ -42,8 +42,6 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
       | awk 'tolower($1)=="mcp-session-id:" {print $2}' | tr -d '\r')
     ```
 
-    The `-k` option skips the verification of the serving certificate, because the certificate is issued for the in-cluster service name, not for `localhost`.
-
 4. Complete the session setup:
 
     ```bash {name=verify-install:initialized}

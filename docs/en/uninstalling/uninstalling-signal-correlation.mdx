@@ -49,18 +49,11 @@ Remove the Signal Correlation ConfigMaps from Alauda Hyperflux first. Otherwise,
 
 ### Uninstalling via the CLI
 
-1. Delete the subscription:
+Delete the subscription:
 
-    ```bash {name=uninstall:delete-subscription}
-    kubectl -n signal-correlation-operator delete subscription signal-correlation-operator --ignore-not-found
-    ```
-
-2. Delete the ClusterServiceVersion (CSV) of the Operator, if it still exists:
-
-    ```bash {name=uninstall:delete-csv}
-    kubectl -n signal-correlation-operator delete csv \
-      -l operators.coreos.com/signal-correlation-operator.signal-correlation-operator --ignore-not-found
-    ```
+```bash {name=uninstall:delete-subscription}
+kubectl -n signal-correlation-operator delete subscription signal-correlation-operator --ignore-not-found
+```
 
 ## Deleting the namespaces
 

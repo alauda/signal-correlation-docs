@@ -28,8 +28,6 @@ spec:
       secretName: signal-correlation-tls
 ```
 
-The MCP server configuration for Alauda Hyperflux connects without verifying the serving certificate.
-
 ## Backend certificates
 
 Each group of backends has its own `tls` setting:
@@ -40,22 +38,26 @@ Each group of backends has its own `tls` setting:
 | `spec.stores.trace.tls` | The Jaeger query address of the `trace` domain | System root certificates |
 | `spec.stores.netflow.tls` | Direct ClickHouse addresses of the `netflow` domain | System root certificates |
 
-The examples in this documentation use:
-
-- The platform authentication service in the `global` cluster: no `tls` setting. Its certificate is issued by the cluster CA, which the Pod trusts.
-- The `trace` domain and direct ClickHouse addresses: `insecureSkipVerify: true`. The connection uses TLS but does not verify the server certificate.
+By default, `spec.authentication.tls` is not set. The certificate of the platform authentication service in the `global` cluster is issued by the cluster CA, which the Pod trusts.
 
 ### Trusting a CA
 
-To verify a backend certificate, replace `insecureSkipVerify` with `caSecret`. `caSecret` is the name of a Secret in the `signal-correlation-system` namespace whose `ca.crt` key contains the CA certificates to trust, in addition to the defaults in the table. For example, the Platform Access Address uses a certificate issued by the `cpaas-ca` CA by default. To trust it for the `trace` domain, run on the `global` cluster:
+To verify the certificate of a direct ClickHouse address, replace `insecureSkipVerify` with `caSecret` in `spec.stores.netflow.tls`. `caSecret` is the name of a Secret in the `signal-correlation-system` namespace whose `ca.crt` key contains the CA certificates to trust, in addition to the defaults in the table.
 
-```bash {name=config-tls:trust-platform-ca}
-kubectl -n cpaas-system get secret cpaas-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
-kubectl -n signal-correlation-system create secret generic signal-correlation-platform-ca --from-file=ca.crt=ca.crt \
-  --dry-run=client -o yaml | kubectl apply -f -
-kubectl patch signalcorrelation signal-correlation --type merge \
-  -p '{"spec":{"stores":{"trace":{"tls":{"insecureSkipVerify":null,"caSecret":"signal-correlation-platform-ca"}}}}}'
-```
+1. Set the path of the CA certificate file of ClickHouse:
+
+    ```bash
+    export CK_CA_FILE="<path to the CA certificate of ClickHouse>"
+    ```
+
+2. Create the Secret and use it, on the `global` cluster:
+
+    ```bash {name=config-tls:trust-clickhouse-ca}
+    kubectl -n signal-correlation-system create secret generic signal-correlation-clickhouse-ca --from-file=ca.crt="${CK_CA_FILE}" \
+      --dry-run=client -o yaml | kubectl apply -f -
+    kubectl patch signalcorrelation signal-correlation --type merge \
+      -p '{"spec":{"stores":{"netflow":{"tls":{"insecureSkipVerify":null,"caSecret":"signal-correlation-clickhouse-ca"}}}}}'
+    ```
 
 - `caSecret` and `insecureSkipVerify` cannot be set together in the same `tls` setting.
 - For direct ClickHouse addresses of several clusters with different CAs, put all CA certificates in one `ca.crt`.
