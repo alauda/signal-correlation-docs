@@ -17,6 +17,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
 - Multi-tenant distributed tracing is installed on the workload cluster, and Signal Correlation is configured for it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
 - Optional: Network Observability is installed on the workload cluster and configured for Signal Correlation. See [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
+- A project that includes the workload cluster. The HotROD namespaces are created in this project, so that you can open them in the web console.
 - `kubectl` is connected to the workload cluster.
 - The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `curlimages/curl:8.16.0`. In an offline environment, synchronize the two images to a registry that the cluster can reach, and set `HOTROD_IMAGE` and `CURL_IMAGE` to the synchronized images in the next step.
 - GNU `envsubst` is installed on your workstation.
@@ -29,6 +30,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     ```bash
     export CLUSTER="<workload cluster name>"
+    export PROJECT="<project name>"
     export HOTROD_IMAGE="jaegertracing/example-hotrod:2.23.0"
     export CURL_IMAGE="curlimages/curl:8.16.0"
     export OTLP_ENDPOINT="http://otel-collector.jaeger-system.svc.cluster.local:4318"
@@ -36,14 +38,16 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     `OTLP_ENDPOINT` is the OTLP HTTP endpoint of the platform OpenTelemetry Collector of distributed tracing. The example is the address of the default deployment.
 
-2. Create the namespaces:
+2. Create the namespaces in the project:
 
     ```bash {name=hotrod:create-namespace-front}
     kubectl get namespace hotrod-front || kubectl create namespace hotrod-front
+    kubectl label namespace hotrod-front cpaas.io/project="${PROJECT}" --overwrite
     ```
 
     ```bash {name=hotrod:create-namespace-back}
     kubectl get namespace hotrod-back || kubectl create namespace hotrod-back
+    kubectl label namespace hotrod-back cpaas.io/project="${PROJECT}" --overwrite
     ```
 
 3. Create a file named `hotrod-front.yaml` with the following content:
@@ -407,7 +411,7 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
 
 **Verification**
 
-The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. You can see the alert in the alert pages of the web console for the workload cluster.
+The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. To see the alert in the web console, open the `hotrod-front` namespace of the project. The **Alerts** card on the **Overview** page counts the alert. Click the icon next to **Alerts** to list it as `hotrod-frontend-cpu`.
 
 ## Next steps
 
