@@ -95,11 +95,16 @@ Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an obje
 
     ```bash {name=hyperflux:wait-configmaps-mounted}
     for i in $(seq 1 120); do
-      kubectl -n cpaas-system get deployment smart-doc \
-        -o jsonpath='{range .spec.template.spec.volumes[*]}{.configMap.name}{"\n"}{end}' \
-        | grep -cxE 'signal-correlation-(mcp|skill)' | grep -qx 2 && break
+      MOUNTED=$(kubectl -n cpaas-system get deployment smart-doc \
+        -o jsonpath='{range .spec.template.spec.volumes[*]}{.configMap.name}{"\n"}{end}')
+      MISSING=$(printf 'signal-correlation-mcp\nsignal-correlation-skill\n' | grep -vxF "${MOUNTED}")
+      [ -z "${MISSING}" ] && break
       sleep 5
     done
+    if [ -n "${MISSING}" ]; then
+      echo "ConfigMaps not mounted to smart-doc: ${MISSING}" >&2
+      false
+    fi
     ```
 
 4. Wait for Alauda Hyperflux to restart:
