@@ -46,9 +46,10 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
 
 **Procedure**
 
-1. In the web console, navigate to **Administrator** > **Marketplace** > **Cluster Plugins**, and update the **Alauda Hyperflux** Cluster Plugin of the `global` cluster.
-2. In **Extra MCP Servers ConfigMaps**, add `signal-correlation-mcp`.
-3. Save the configuration. Alauda Hyperflux restarts automatically.
+1. In the web console, navigate to **Administrator**, select the `global` cluster, and then select **Marketplace** > **Cluster Plugins**.
+2. Open **Alauda Hyperflux**, and click **Update**.
+3. In **Extra MCP Servers ConfigMaps**, click **Add**, and enter `signal-correlation-mcp`.
+4. Click **Update**. Alauda Hyperflux restarts automatically.
 
 For details about external MCP servers, see <ExternalSiteLink name="hyperflux" href="/how-to/configure-external-mcp.html" children="Configure External MCP Servers" />.
 
@@ -56,9 +57,11 @@ For details about external MCP servers, see <ExternalSiteLink name="hyperflux" h
 
 **Procedure**
 
-1. In the same Cluster Plugin form, turn on **Enable Skills**.
-2. In **Skills ConfigMaps**, add `signal-correlation-skill`.
-3. Save the configuration. Alauda Hyperflux restarts automatically.
+1. Open the **Update** dialog of **Alauda Hyperflux** as in [Registering the MCP server](#registering-mcp), and turn on **Enable Skills**.
+2. In **Skills ConfigMaps**, click **Add**, and enter `signal-correlation-skill`.
+3. Click **Update**. Alauda Hyperflux restarts automatically.
+
+To restart Alauda Hyperflux only once, register the MCP server and the skill in the same **Update** dialog.
 
 For details about skills, see <ExternalSiteLink name="hyperflux" href="/how-to/custom-skills.html" children="Create Custom Skills" />.
 
@@ -159,7 +162,7 @@ kubectl -n cpaas-system rollout status deployment/smart-doc --timeout=10m
 
 ## Unregistering \{#unregistering}
 
-Remove `signal-correlation-mcp` from **Extra MCP Servers ConfigMaps** and `signal-correlation-skill` from **Skills ConfigMaps** in the Cluster Plugin form, and save the configuration.
+In the **Update** dialog of the **Alauda Hyperflux** Cluster Plugin, remove `signal-correlation-mcp` from **Extra MCP Servers ConfigMaps** and `signal-correlation-skill` from **Skills ConfigMaps**, and click **Update**.
 
 Via the CLI:
 
