@@ -8,9 +8,9 @@ Before you install Signal Correlation, make sure that your environment meets the
 
 ## Platform requirements
 
-- Alauda Container Platform 4.3 or later.
+- Alauda Container Platform version (Distribution Version) 4.3 or later.
 - Signal Correlation is installed on the `global` cluster only. It queries workload clusters through the platform, so nothing is installed on workload clusters.
-- You have platform administrator permissions and an active ACP CLI (`kubectl`) session on the `global` cluster.
+- You have platform administrator permissions and an active kubectl session on the `global` cluster.
 - cert-manager and the `cpaas-ca` ClusterIssuer are available on the `global` cluster. The platform provides both by default. Signal Correlation uses them to issue its serving certificate.
 
   Verify that the ClusterIssuer is ready:

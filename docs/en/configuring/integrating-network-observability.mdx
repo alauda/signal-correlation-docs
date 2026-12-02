@@ -19,7 +19,7 @@ Signal Correlation only reads flow logs. We recommend that you use a read-only C
 
 - Alauda Container Platform Network Observability v1.11.6 or later is deployed with ClickHouse on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />. The examples on this page use the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace from that page.
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
-- `jq` is installed on your workstation.
+- `jq` and GNU `envsubst` are installed on your workstation.
 
 ## Credentials \{#credentials}
 
@@ -31,11 +31,10 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
 
 **Procedure**
 
-1. Set the cluster name, the ClickHouse user, and its password:
+1. Set the cluster name and the password of the ClickHouse user:
 
     ```bash
     export CLUSTER="<workload cluster name>"
-    export CK_USER="<ClickHouse user>"
     export CK_PASSWORD="<ClickHouse password>"
     ```
 
@@ -59,7 +58,14 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
 
 **Procedure**
 
-1. Create a file named `netflow-patch.yaml` with the following content:
+1. Set the ClickHouse user and the name of a workload cluster with Network Observability:
+
+    ```bash
+    export CK_USER="<ClickHouse user>"
+    export CLUSTER="<workload cluster name>"
+    ```
+
+2. Create a file named `netflow-patch.yaml` with the following content:
 
     ```yaml title="netflow-patch.yaml" {name=config-netflow:netflow-patch-yaml}
     spec:
@@ -82,13 +88,13 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
       4. Disables the `netflow` domain for a cluster without Network Observability. Add one entry for each such cluster.
     </Callouts>
 
-2. Apply the configuration:
+3. Apply the configuration:
 
     ```bash {name=config-netflow:apply-netflow-patch}
     kubectl patch signalcorrelation signal-correlation --type merge -p "$(envsubst < netflow-patch.yaml)"
     ```
 
-3. Optional: to reach the ClickHouse of a cluster directly, override its address. Create a file named `netflow-direct-patch.yaml`:
+4. Optional: to reach the ClickHouse of a cluster directly, override its address. Create a file named `netflow-direct-patch.yaml`:
 
     ```yaml title="netflow-direct-patch.yaml"
     spec:
@@ -122,6 +128,6 @@ Signal Correlation reads the ClickHouse password of each cluster from a Secret i
 
     If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
-2. Call `list_domains` for the workload cluster, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to `${CLUSTER}`. The output includes `netflow`.
+2. Run steps 1–6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp), and in step 5 set `X-Cluster-Name` to `${CLUSTER}`. The output includes `netflow`.
 
 For the limits of network flow queries, see [Limitations](../using/limitations.mdx).

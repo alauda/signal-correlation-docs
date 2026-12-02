@@ -108,7 +108,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
       1. An empty value installs the Operator for all namespaces, which is the only supported mode.
       2. `Manual` requires you to approve each installation and upgrade.
       3. The version to install. Use a CSV name from the output of step 1.
-      4. Required only when the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint. Otherwise, remove the `config` section.
+      4. Lets the Operator Pod run on nodes with the `node-role.kubernetes.io/control-plane:NoSchedule` taint, which the nodes of the `global` cluster may carry. It has no effect on nodes without the taint.
     </Callouts>
 
 5. Create the subscription:

@@ -26,9 +26,8 @@ Perform the following operations in order:
 Perform the following operations in order to remove everything created above:
 
 1. **Remove the HotROD example** — Delete the alert and the HotROD namespaces. See [Cleanup](../using/deploying-the-hotrod-example.mdx#cleanup).
-2. **Unregister from Alauda Hyperflux** — Remove the MCP server and the skill from the Alauda Hyperflux configuration. See [Unregistering](../using/integrating-with-hyperflux.mdx#unregistering).
-3. **Uninstall Signal Correlation** — Delete the `SignalCorrelation` resource, uninstall the Operator, and delete the namespaces. See [Uninstalling Signal Correlation](../uninstalling/uninstalling-signal-correlation.mdx).
-4. **(Optional) Uninstall the data sources and Alauda Hyperflux** — If you installed them only for Signal Correlation:
+2. **Uninstall Signal Correlation** — Unregister from Alauda Hyperflux, delete the `SignalCorrelation` resource, uninstall the Operator, and delete the namespaces. See [Uninstalling Signal Correlation](../uninstalling/uninstalling-signal-correlation.mdx).
+3. **(Optional) Uninstall the data sources and Alauda Hyperflux** — If you installed them only for Signal Correlation:
    - For multi-tenant tracing, see the Uninstalling section of <ExternalSiteLink name="distributed-tracing" href="/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.html" children="Installing Multi-Tenant Tracing with OpenSearch" />, and then <ExternalSiteLink name="distributed-tracing" href="/uninstalling/uninstalling-distributed-tracing.html" children="Uninstalling Alauda Container Platform Distributed Tracing" />.
    - For Network Observability, delete the `FlowCollector` resource and uninstall the Operator that you installed in <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />.
    - For Alauda Hyperflux, uninstall the Cluster Plugin that you installed in <ExternalSiteLink name="hyperflux" href="/install.html" children="Install Alauda Hyperflux" />.

@@ -36,7 +36,7 @@ For the HotROD example, the answers are expected to look as follows. The exact w
 
 - When the assistant uses Signal Correlation, its tool calls start with `signal-correlation__`, for example `signal-correlation__create_goals_graph`. For what each tool does, see [Tools](./integrating-with-hyperflux.mdx#tools).
 - A correlation graph is a map of the data that is related to an object, not a proof of cause. Check the objects that the assistant cites before you act on its conclusion. See [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
-- By default, queries cover the last hour. To ask about an earlier time, state the time range in the question.
+- Logs, metrics, traces, and network flows cover the last hour by default. Alerts and Kubernetes objects show their current state. To ask about an earlier time, state the time range in the question.
 
 ## When a data source is not available
 
