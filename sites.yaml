@@ -1,3 +1,24 @@
 - name: acp
   base: /container_platform
   version: "4.5"
+- name: hyperflux
+  displayName:
+    en: Alauda Hyperflux
+    zh: Alauda Hyperflux
+  base: /hyperflux
+  version: "1.7"
+  repo: https://github.com/alauda/hyperflux-docs
+- name: distributed-tracing
+  displayName:
+    en: Alauda Container Platform Distributed Tracing
+    zh: Alauda Container Platform Distributed Tracing
+  base: /distributed-tracing
+  version: "2.2"
+  repo: https://github.com/alauda/distributed-tracing-docs
+- name: network-observability-operator
+  displayName:
+    en: Alauda Container Platform Network Observability Operator
+    zh: Alauda Container Platform Network Observability Operator
+  base: /network-observability-operator
+  version: "1.11"
+  repo: https://github.com/alauda/network-observability-operator-docs

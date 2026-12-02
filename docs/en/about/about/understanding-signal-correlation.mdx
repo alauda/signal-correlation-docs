@@ -1,0 +1,54 @@
+---
+weight: 30
+---
+
+# Understanding Signal Correlation
+
+This page explains the terms that appear in the answers of the AI assistant when it uses Signal Correlation. The examples use the HotROD application from [Deploying the HotROD Example](../../using/deploying-the-hotrod-example.mdx).
+
+## Domain and class
+
+A **domain** is a type of signal, such as `k8s`, `log`, or `trace`. A **class** is a kind of object within a domain:
+
+| Domain | Example classes |
+| --- | --- |
+| `k8s` | `k8s:Pod.v1`, `k8s:Deployment.v1.apps`, `k8s:Event.v1` |
+| `metric` | `metric:metric` |
+| `alert` | `alert:alert` |
+| `log` | `log:application` |
+| `trace` | `trace:span` |
+| `netflow` | `netflow:network` |
+
+An **object** is one item of a class, for example one Pod, one log line, or one span.
+
+## Query
+
+A query selects objects. Its format is `domain:class:selector`, where the selector syntax depends on the domain:
+
+| Query | Selects |
+| --- | --- |
+| `k8s:Deployment.v1.apps:{"namespace":"hotrod-front","name":"frontend"}` | The `frontend` Deployment |
+| `log:application:{"namespace":"hotrod-front","name":"<pod>"}` | Logs of one Pod |
+| `trace:span:{resource.k8s.namespace.name="hotrod-back" && status=error}` | Failed spans in a namespace |
+| `alert:alert:{"alert_resource":"hotrod-frontend-cpu"}` | Alerts raised by one alert rule |
+
+Each domain reads its objects from a **store**, which is the backend of the domain in the current cluster, such as the platform logging service for `log`.
+
+## Rules
+
+A **rule** describes how an object of one class leads to objects of another class. For example, a Deployment leads to its Pods, a Pod leads to its logs, spans, and network flows, and an alert leads to the workload that it is about. Signal Correlation follows the rules to build a correlation graph.
+
+## Correlation graphs
+
+The assistant uses two kinds of graphs:
+
+- **Neighbors graph**: starts from an object and follows every rule outward for a number of steps. Use it to see everything that is related to a workload.
+- **Goals graph**: starts from an object and searches only for the classes that you ask for, such as `trace:span` or `netflow:network`. Use it to answer questions such as "does this service have failing calls".
+
+Each node of a graph is a class with the number of objects found and the queries that return them. The assistant can run these queries to read the objects.
+
+If the query of a domain fails, for example because its backend is not reachable, the graph lists the domain under `errors`. The data may exist even though it was not returned.
+
+## Correlation is not causation
+
+A correlation graph is a map of the data that is related to an object. It does not prove that one object caused a problem in another. Treat the graph as a list of places to look, and confirm a cause by reading the objects themselves.

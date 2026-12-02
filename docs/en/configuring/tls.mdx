@@ -1,0 +1,65 @@
+---
+weight: 70
+---
+
+# Configuring TLS
+
+Signal Correlation uses TLS in two directions: it serves its own API over HTTPS, and it connects to backends over HTTPS.
+
+## Serving certificate
+
+Signal Correlation serves on port `8443` of the `signal-correlation` Service over HTTPS only. By default, the Operator requests the certificate from the `cpaas-ca` ClusterIssuer through cert-manager and stores it in the `signal-correlation-serving-cert` Secret. cert-manager renews the certificate before it expires, and Signal Correlation uses the renewed certificate without a restart.
+
+To use another issuer, set `spec.serving.tls.issuerRef` to a ClusterIssuer, or to an Issuer in the `signal-correlation-system` namespace.
+
+To use an existing certificate instead of cert-manager, create a `kubernetes.io/tls` Secret with the `tls.crt` and `tls.key` keys in the `signal-correlation-system` namespace, and set its name in `spec.serving.tls.secretName`. The certificate must include the following DNS names:
+
+- `signal-correlation`
+- `signal-correlation.signal-correlation-system`
+- `signal-correlation.signal-correlation-system.svc`
+- `signal-correlation.signal-correlation-system.svc.cluster.local`
+
+For example:
+
+```yaml
+spec:
+  serving:
+    tls:
+      secretName: signal-correlation-tls
+```
+
+The MCP server configuration for Alauda Hyperflux connects without verifying the serving certificate.
+
+## Backend certificates
+
+Each group of backends has its own `tls` setting:
+
+| Field | Applies to | Trusted by default |
+| --- | --- | --- |
+| `spec.authentication.tls` | The platform authentication service and the platform cluster API, including the `k8s` and `log` domains and `netflow` through the cluster API proxy | System root certificates and the cluster CA of the Pod |
+| `spec.stores.trace.tls` | The Jaeger query address of the `trace` domain | System root certificates |
+| `spec.stores.netflow.tls` | Direct ClickHouse addresses of the `netflow` domain | System root certificates |
+
+The default configuration on this site is:
+
+- The platform authentication service in the `global` cluster: no `tls` setting. Its certificate is issued by the cluster CA, which the Pod trusts.
+- The `trace` domain and direct ClickHouse addresses: `insecureSkipVerify: true`. The connection uses TLS but does not verify the server certificate.
+
+### Trusting a CA
+
+To verify a backend certificate, replace `insecureSkipVerify` with `caSecret`. `caSecret` is the name of a Secret in the `signal-correlation-system` namespace whose `ca.crt` key contains the CA certificates to trust, in addition to the defaults in the table. For example, the Platform Access Address uses a certificate issued by the `cpaas-ca` CA by default. To trust it for the `trace` domain, run on the `global` cluster:
+
+```bash {name=config-tls:trust-platform-ca}
+kubectl -n cpaas-system get secret cpaas-ca -o jsonpath='{.data.tls\.crt}' | base64 -d > ca.crt
+kubectl -n signal-correlation-system create secret generic signal-correlation-platform-ca --from-file=ca.crt=ca.crt \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl patch signalcorrelation signal-correlation --type merge \
+  -p '{"spec":{"stores":{"trace":{"tls":{"insecureSkipVerify":null,"caSecret":"signal-correlation-platform-ca"}}}}}'
+```
+
+- `caSecret` and `insecureSkipVerify` cannot be set together in the same `tls` setting.
+- For direct ClickHouse addresses of several clusters with different CAs, put all CA certificates in one `ca.crt`.
+- If the Secret does not exist, the `Valid` condition reports `SecretNotFound`. If the Secret has no valid certificate in `ca.crt`, queries for the backend fail with a message saying that the CA cannot be loaded.
+- Changes to the Secret take effect on the next request. No restart is needed.
+
+When a certificate cannot be verified, queries for the backend fail with `x509: certificate signed by unknown authority`.

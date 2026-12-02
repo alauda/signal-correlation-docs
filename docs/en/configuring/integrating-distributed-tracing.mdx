@@ -1,0 +1,62 @@
+---
+weight: 10
+---
+
+# Integrating Distributed Tracing
+
+The `trace` domain queries the spans that Alauda Container Platform Distributed Tracing stores for each cluster. Signal Correlation reads them through the Jaeger query address that the observability gateway exposes on the Platform Access Address, using the token of the user who asks.
+
+**Prerequisites**
+
+- Alauda Container Platform Distributed Tracing v2.2 or later is installed in multi-tenant mode on each workload cluster that you want to query. See <ExternalSiteLink name="distributed-tracing" href="/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.html" children="Installing Multi-Tenant Tracing with OpenSearch" />.
+- Applications send their spans to the platform OpenTelemetry Collector, which records the namespace and Pod of each span. This is described in the sections about deploying the platform OpenTelemetry Collector and sending trace data to it on the same page. Signal Correlation uses these attributes to relate spans to Pods and workloads.
+- The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
+
+**Procedure**
+
+1. Set the Platform Access Address, for example `https://acp.example.com`:
+
+    ```bash
+    export PLATFORM_URL="<Platform Access Address>"
+    ```
+
+2. Create a file named `trace-patch.yaml` with the following content:
+
+    ```yaml title="trace-patch.yaml" {name=config-trace:trace-patch-yaml}
+    spec:
+      stores:
+        trace:
+          default:
+            jaeger: ${PLATFORM_URL}/clusters/{cluster}/jaeger # [!code callout]
+          clusters:
+            global: # [!code callout]
+              enabled: false
+          tls:
+            insecureSkipVerify: true # [!code callout]
+    ```
+
+    <Callouts>
+      1. The Jaeger query address of each cluster. Signal Correlation replaces `{cluster}` with the name of the cluster that is queried.
+      2. Disables the `trace` domain for a cluster without multi-tenant tracing. Add one entry for each such cluster. See [Disabling a data source for a cluster](./per-cluster-configuration.mdx#disabling-a-cluster).
+      3. Connects over TLS without verifying the certificate of the Platform Access Address. To verify the certificate instead, see [Configuring TLS](./tls.mdx).
+    </Callouts>
+
+3. Apply the configuration:
+
+    ```bash {name=config-trace:apply-trace-patch}
+    kubectl patch signalcorrelation signal-correlation --type merge -p "$(envsubst < trace-patch.yaml)"
+    ```
+
+**Verification**
+
+1. Wait for the instance to become ready:
+
+    ```bash {name=config-trace:wait-ready}
+    kubectl wait signalcorrelation/signal-correlation --for=condition=Ready --timeout=5m
+    ```
+
+    If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
+
+2. Call `list_domains` for a workload cluster with tracing, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to the name of the cluster. The output includes `trace`.
+
+For the limits of trace queries, see [Limitations](../using/limitations.mdx).

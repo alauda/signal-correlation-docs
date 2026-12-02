@@ -1,0 +1,742 @@
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
+  name: signalcorrelations.signalcorrelation.alauda.io
+spec:
+  group: signalcorrelation.alauda.io
+  names:
+    kind: SignalCorrelation
+    listKind: SignalCorrelationList
+    plural: signalcorrelations
+    singular: signalcorrelation
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - jsonPath: .status.conditions[?(@.type=="Ready")].status
+      name: Ready
+      type: string
+    - jsonPath: .status.version
+      name: Version
+      type: string
+    - jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: |-
+          SignalCorrelation deploys a signal correlation service based on korrel8r on ACP.
+          It is a cluster singleton named signal-correlation; korrel8r runs in namespace signal-correlation-system.
+        properties:
+          apiVersion:
+            description: |-
+              APIVersion defines the versioned schema of this representation of an object.
+              Servers should convert recognized schemas to the latest internal value, and
+              may reject unrecognized values.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+            type: string
+          kind:
+            description: |-
+              Kind is a string value representing the REST resource this object represents.
+              Servers may infer this from the endpoint the client submits requests to.
+              Cannot be updated.
+              In CamelCase.
+              More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+            type: string
+          metadata:
+            type: object
+          spec:
+            description: spec defines the desired state of SignalCorrelation
+            properties:
+              authentication:
+                description: authentication configures user authentication.
+                properties:
+                  cacheTTL:
+                    description: |-
+                      cacheTTL is how long a platform administrator result is cached. Revoking platform administrator takes
+                      effect after at most this long. If omitted, korrel8r uses 5m.
+                    type: string
+                  denyCacheTTL:
+                    description: |-
+                      denyCacheTTL is how long a non platform administrator result is cached. Granting platform administrator
+                      takes effect after at most this long. If omitted, korrel8r uses the smaller of 30s and cacheTTL.
+                    type: string
+                  erebus:
+                    description: erebus is the URL of erebus, the ACP authentication
+                      and Kubernetes API proxy, used to verify user tokens.
+                    minLength: 1
+                    type: string
+                  identityCluster:
+                    default: global
+                    description: identityCluster is the cluster used for SelfSubjectReview
+                      and the platform administrator check.
+                    type: string
+                  tls:
+                    description: |-
+                      tls configures certificate verification for every connection to erebus: authentication, the k8s store,
+                      pod lookup of the log store and netflow through the service proxy. The system roots and the cluster CA
+                      mounted in the pod are always trusted, which is enough for the in-cluster erebus address.
+                    properties:
+                      caSecret:
+                        description: |-
+                          caSecret is the name of a Secret in namespace signal-correlation-system that holds, in key ca.crt, the CA
+                          certificates trusted for this backend in addition to the defaults. korrel8r reads it through the API,
+                          so a rotated CA takes effect on the next request without a restart.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                        type: string
+                      insecureSkipVerify:
+                        description: |-
+                          insecureSkipVerify set to true still uses TLS but skips verification of backend certificates.
+                          Cannot be set with caSecret.
+                        type: boolean
+                    type: object
+                    x-kubernetes-validations:
+                    - message: caSecret and insecureSkipVerify cannot both be set
+                      rule: '!(has(self.insecureSkipVerify) && self.insecureSkipVerify
+                        && has(self.caSecret) && size(self.caSecret) > 0)'
+                required:
+                - erebus
+                type: object
+                x-kubernetes-validations:
+                - message: cacheTTL must be at least 1s
+                  rule: '!has(self.cacheTTL) || duration(self.cacheTTL) >= duration(''1s'')'
+                - message: denyCacheTTL must be at least 1s
+                  rule: '!has(self.denyCacheTTL) || duration(self.denyCacheTTL) >=
+                    duration(''1s'')'
+              clusters:
+                description: clusters limits which clusters can be queried.
+                properties:
+                  allowed:
+                    description: allowed lists the clusters that can be queried. Empty
+                      means no limit.
+                    items:
+                      type: string
+                    type: array
+                  defaultCluster:
+                    description: defaultCluster is used when a request does not name
+                      a cluster. If empty, such requests are rejected.
+                    type: string
+                type: object
+              deployment:
+                default: {}
+                description: deployment configures the korrel8r Deployment.
+                properties:
+                  goMemLimit:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: |-
+                      goMemLimit is the Go soft memory limit (GOMEMLIMIT) of korrel8r. If empty, it is set to 90% of
+                      the container memory limit, or left unset when there is no memory limit.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                    x-kubernetes-validations:
+                    - message: goMemLimit must be greater than 0
+                      messageExpression: '''goMemLimit must be greater than 0, got
+                        '' + string(self)'
+                      rule: quantity(string(self)).isGreaterThan(quantity('0'))
+                  image:
+                    description: |-
+                      image is the korrel8r image. If empty, the image built into the operator is used and
+                      follows operator upgrades. If set, this image is always used.
+                    pattern: ^\S+$
+                    type: string
+                  logLevel:
+                    description: |-
+                      logLevel is the korrel8r log verbosity: 0 notice and error (default), 1 info and warning, 2 debug,
+                      3 per request, 4 per rule, 5 per query, up to 9 for extra detail. Changing it restarts korrel8r.
+                    format: int32
+                    maximum: 9
+                    minimum: 0
+                    type: integer
+                  nodeSelector:
+                    additionalProperties:
+                      type: string
+                    description: nodeSelector of the korrel8r Pod, copied to the Pod
+                      template as is. Empty removes it.
+                    type: object
+                  replicas:
+                    default: 1
+                    description: |-
+                      replicas is the number of korrel8r replicas. With more than one replica, MCP sessions rely on
+                      ClientIP affinity of the Service, because a session exists only in the Pod that created it.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  resources:
+                    description: |-
+                      resources of the korrel8r container. If empty, defaults to requests cpu 100m / memory 256Mi and
+                      limits cpu 2 / memory 1Gi. If set, used as is.
+                    properties:
+                      claims:
+                        description: |-
+                          Claims lists the names of resources, defined in spec.resourceClaims,
+                          that are used by this container.
+
+                          This field depends on the
+                          DynamicResourceAllocation feature gate.
+
+                          This field is immutable. It can only be set for containers.
+                        items:
+                          description: ResourceClaim references one entry in PodSpec.ResourceClaims.
+                          properties:
+                            name:
+                              description: |-
+                                Name must match the name of one entry in pod.spec.resourceClaims of
+                                the Pod where this field is used. It makes that resource available
+                                inside a container.
+                              type: string
+                            request:
+                              description: |-
+                                Request is the name chosen for a request in the referenced claim.
+                                If empty, everything from the claim is made available, otherwise
+                                only the result of this request.
+                              type: string
+                          required:
+                          - name
+                          type: object
+                        type: array
+                        x-kubernetes-list-map-keys:
+                        - name
+                        x-kubernetes-list-type: map
+                      limits:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Limits describes the maximum amount of compute resources allowed.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                      requests:
+                        additionalProperties:
+                          anyOf:
+                          - type: integer
+                          - type: string
+                          pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                          x-kubernetes-int-or-string: true
+                        description: |-
+                          Requests describes the minimum amount of compute resources required.
+                          If Requests is omitted for a container, it defaults to Limits if that is explicitly specified,
+                          otherwise to an implementation-defined value. Requests cannot exceed Limits.
+                          More info: https://kubernetes.io/docs/concepts/configuration/manage-resources-containers/
+                        type: object
+                    type: object
+                  tolerations:
+                    description: tolerations of the korrel8r Pod, copied to the Pod
+                      template as is. Empty removes them.
+                    items:
+                      description: |-
+                        The pod this Toleration is attached to tolerates any taint that matches
+                        the triple <key,value,effect> using the matching operator <operator>.
+                      properties:
+                        effect:
+                          description: |-
+                            Effect indicates the taint effect to match. Empty means match all taint effects.
+                            When specified, allowed values are NoSchedule, PreferNoSchedule and NoExecute.
+                          type: string
+                        key:
+                          description: |-
+                            Key is the taint key that the toleration applies to. Empty means match all taint keys.
+                            If the key is empty, operator must be Exists; this combination means to match all values and all keys.
+                          type: string
+                        operator:
+                          description: |-
+                            Operator represents a key's relationship to the value.
+                            Valid operators are Exists, Equal, Lt, and Gt. Defaults to Equal.
+                            Exists is equivalent to wildcard for value, so that a pod can
+                            tolerate all taints of a particular category.
+                            Lt and Gt perform numeric comparisons (requires feature gate TaintTolerationComparisonOperators).
+                          type: string
+                        tolerationSeconds:
+                          description: |-
+                            TolerationSeconds represents the period of time the toleration (which must be
+                            of effect NoExecute, otherwise this field is ignored) tolerates the taint. By default,
+                            it is not set, which means tolerate the taint forever (do not evict). Zero and
+                            negative values will be treated as 0 (evict immediately) by the system.
+                          format: int64
+                          type: integer
+                        value:
+                          description: |-
+                            Value is the taint value the toleration matches to.
+                            If the operator is Exists, the value should be empty, otherwise just a regular string.
+                          type: string
+                      type: object
+                    type: array
+                    x-kubernetes-list-type: atomic
+                type: object
+              hyperflux:
+                description: hyperflux configures integration with the hyperflux AI
+                  assistant.
+                properties:
+                  mcpConfigMap:
+                    description: mcpConfigMap is the name of the MCP configuration
+                      ConfigMap generated in cpaas-system. Empty means not generated.
+                    maxLength: 253
+                    pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                    type: string
+                  skillConfigMap:
+                    description: |-
+                      skillConfigMap is the name of the hyperflux skill ConfigMap generated in cpaas-system. The skill is fixed
+                      text that guides the model to call the korrel8r tools. Empty means not generated. hyperflux reads
+                      skills only at startup.
+                    maxLength: 253
+                    pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                    type: string
+                type: object
+                x-kubernetes-validations:
+                - message: skillConfigMap and mcpConfigMap must have different names
+                  rule: '!has(self.skillConfigMap) || !has(self.mcpConfigMap) || size(self.skillConfigMap)
+                    == 0 || self.skillConfigMap != self.mcpConfigMap'
+              serving:
+                default: {}
+                description: serving configures how korrel8r serves REST and MCP.
+                  korrel8r always serves HTTPS.
+                properties:
+                  tls:
+                    default: {}
+                    description: |-
+                      tls configures the HTTPS serving certificate. korrel8r reads it through the API and picks up a renewed
+                      certificate without a restart.
+                    properties:
+                      issuerRef:
+                        description: |-
+                          issuerRef is the cert-manager issuer that signs the serving certificate. The operator creates a
+                          Certificate named signal-correlation-serving-cert covering the in-cluster DNS names of the Service.
+                          Defaults to ClusterIssuer cpaas-ca when secretName is empty.
+                        properties:
+                          kind:
+                            default: ClusterIssuer
+                            description: kind is ClusterIssuer, or Issuer in namespace
+                              signal-correlation-system.
+                            enum:
+                            - ClusterIssuer
+                            - Issuer
+                            type: string
+                          name:
+                            description: name is the issuer name.
+                            maxLength: 253
+                            minLength: 1
+                            type: string
+                        required:
+                        - name
+                        type: object
+                      secretName:
+                        description: |-
+                          secretName is an existing kubernetes.io/tls Secret in namespace signal-correlation-system, with keys tls.crt
+                          and tls.key. cert-manager is not used. The certificate should cover the in-cluster DNS names of the Service.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                        type: string
+                    type: object
+                    x-kubernetes-validations:
+                    - message: issuerRef and secretName are mutually exclusive
+                      rule: '!(has(self.issuerRef) && has(self.secretName))'
+                type: object
+              session:
+                default: {}
+                description: session configures per-user sessions.
+                properties:
+                  mcpTimeout:
+                    description: |-
+                      mcpTimeout is how long an idle MCP Streamable HTTP session is kept; the client then has to initialize again.
+                      If omitted, korrel8r uses 1h.
+                    type: string
+                  timeout:
+                    default: 30m
+                    description: timeout is how long an idle session is kept before
+                      it is removed.
+                    type: string
+                type: object
+                x-kubernetes-validations:
+                - message: timeout must be at least 1s
+                  rule: '!has(self.timeout) || duration(self.timeout) >= duration(''1s'')'
+                - message: mcpTimeout must be at least 1s
+                  rule: '!has(self.mcpTimeout) || duration(self.mcpTimeout) >= duration(''1s'')'
+              stores:
+                description: stores configures the backend of each domain. An omitted
+                  store disables that domain.
+                properties:
+                  alert:
+                    description: CourierStore is a backend accessed through courier,
+                      the ACP monitoring query service (metric, alert).
+                    properties:
+                      courier:
+                        description: courier is the URL of courier.
+                        minLength: 1
+                        type: string
+                    required:
+                    - courier
+                    type: object
+                  k8s:
+                    description: K8sStore is the backend of the k8s domain.
+                    properties:
+                      erebus:
+                        description: erebus is the URL of erebus.
+                        minLength: 1
+                        type: string
+                      maskSecrets:
+                        description: |-
+                          maskSecrets replaces Secret values with *** in results. If omitted, korrel8r masks them.
+                          Set to false only if users need to read Secret values through korrel8r.
+                        type: boolean
+                    required:
+                    - erebus
+                    type: object
+                  log:
+                    description: LogStore is the backend of the log domain.
+                    properties:
+                      backend:
+                        default: razor
+                        description: backend is the log backend type. Only razor is
+                          supported.
+                        type: string
+                      razor:
+                        description: razor is the URL of razor, the ACP log query
+                          service.
+                        minLength: 1
+                        type: string
+                    required:
+                    - razor
+                    type: object
+                    x-kubernetes-validations:
+                    - message: log.backend must be razor
+                      rule: self.backend == 'razor'
+                  metric:
+                    description: CourierStore is a backend accessed through courier,
+                      the ACP monitoring query service (metric, alert).
+                    properties:
+                      courier:
+                        description: courier is the URL of courier.
+                        minLength: 1
+                        type: string
+                    required:
+                    - courier
+                    type: object
+                  netflow:
+                    description: NetflowStore is the backend of the netflow domain.
+                    properties:
+                      clusters:
+                        additionalProperties:
+                          description: NetflowCluster is the ClickHouse configuration
+                            of one cluster.
+                          properties:
+                            clickhouse:
+                              description: clickhouse is the URL of ClickHouse.
+                              type: string
+                            enabled:
+                              description: enabled set to false disables netflow for
+                                this cluster.
+                              type: boolean
+                            table:
+                              description: table is the name of the flow log table.
+                              type: string
+                            user:
+                              description: user is the ClickHouse user. A read-only
+                                account is recommended.
+                              type: string
+                          type: object
+                        description: clusters overrides the defaults per cluster name.
+                        type: object
+                      credentialsSecret:
+                        description: |-
+                          credentialsSecret is the name of a Secret in namespace signal-correlation-system that holds the ClickHouse key
+                          of each cluster in key <cluster>.ck-auth (an empty value means no password). Requests through the erebus
+                          service proxy use the requesting user's own token for the proxy, so no service account token is needed.
+                        maxLength: 253
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                        type: string
+                      default:
+                        description: default holds values shared by all clusters.
+                          They may contain the {cluster} placeholder.
+                        properties:
+                          clickhouse:
+                            description: clickhouse is the URL of ClickHouse.
+                            type: string
+                          enabled:
+                            description: enabled set to false disables netflow for
+                              this cluster.
+                            type: boolean
+                          table:
+                            description: table is the name of the flow log table.
+                            type: string
+                          user:
+                            description: user is the ClickHouse user. A read-only
+                              account is recommended.
+                            type: string
+                        type: object
+                      tls:
+                        description: |-
+                          tls configures certificate verification for direct connections to ClickHouse. Connections through the
+                          erebus service proxy use authentication.tls instead. Put the CAs of all clusters in one ca.crt.
+                        properties:
+                          caSecret:
+                            description: |-
+                              caSecret is the name of a Secret in namespace signal-correlation-system that holds, in key ca.crt, the CA
+                              certificates trusted for this backend in addition to the defaults. korrel8r reads it through the API,
+                              so a rotated CA takes effect on the next request without a restart.
+                            maxLength: 253
+                            pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                            type: string
+                          insecureSkipVerify:
+                            description: |-
+                              insecureSkipVerify set to true still uses TLS but skips verification of backend certificates.
+                              Cannot be set with caSecret.
+                            type: boolean
+                        type: object
+                        x-kubernetes-validations:
+                        - message: caSecret and insecureSkipVerify cannot both be
+                            set
+                          rule: '!(has(self.insecureSkipVerify) && self.insecureSkipVerify
+                            && has(self.caSecret) && size(self.caSecret) > 0)'
+                    type: object
+                    x-kubernetes-validations:
+                    - message: credentialsSecret is required for netflow
+                      rule: has(self.credentialsSecret) && size(self.credentialsSecret)
+                        > 0
+                    - message: default.table is required for netflow
+                      rule: has(self.default) && has(self.default.table) && size(self.default.table)
+                        > 0
+                    - message: enabled can only be set under clusters.<cluster>; omit
+                        the store to disable the whole domain
+                      rule: '!has(self.default) || !has(self.default.enabled)'
+                  trace:
+                    description: TraceStore is the backend of the trace domain.
+                    properties:
+                      clusters:
+                        additionalProperties:
+                          description: TraceCluster is the Jaeger configuration of
+                            one cluster.
+                          properties:
+                            enabled:
+                              description: enabled set to false disables trace for
+                                this cluster.
+                              type: boolean
+                            jaeger:
+                              description: jaeger is the URL of Jaeger. It may contain
+                                the {cluster} placeholder.
+                              type: string
+                          type: object
+                        description: clusters overrides the defaults per cluster name.
+                        type: object
+                      default:
+                        description: default holds values shared by all clusters.
+                        properties:
+                          enabled:
+                            description: enabled set to false disables trace for this
+                              cluster.
+                            type: boolean
+                          jaeger:
+                            description: jaeger is the URL of Jaeger. It may contain
+                              the {cluster} placeholder.
+                            type: string
+                        type: object
+                      maxSearchDepth:
+                        description: |-
+                          maxSearchDepth is the maximum number of traces searched per service. korrel8r searches max(limit, 100)
+                          traces, capped by this value. If omitted, korrel8r uses 1500 (the Jaeger UI limit).
+                        format: int32
+                        maximum: 10000
+                        minimum: 1
+                        type: integer
+                      searchConcurrency:
+                        description: |-
+                          searchConcurrency is the maximum number of concurrent Jaeger searches per cluster, shared by all queries.
+                          A namespace query searches its services concurrently within this limit. Lower it if Jaeger is short of memory.
+                          If omitted, korrel8r uses 4.
+                        format: int32
+                        maximum: 64
+                        minimum: 1
+                        type: integer
+                      tls:
+                        description: tls configures certificate verification for Jaeger.
+                          The platform address is signed by cpaas-ca by default.
+                        properties:
+                          caSecret:
+                            description: |-
+                              caSecret is the name of a Secret in namespace signal-correlation-system that holds, in key ca.crt, the CA
+                              certificates trusted for this backend in addition to the defaults. korrel8r reads it through the API,
+                              so a rotated CA takes effect on the next request without a restart.
+                            maxLength: 253
+                            pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*)?$
+                            type: string
+                          insecureSkipVerify:
+                            description: |-
+                              insecureSkipVerify set to true still uses TLS but skips verification of backend certificates.
+                              Cannot be set with caSecret.
+                            type: boolean
+                        type: object
+                        x-kubernetes-validations:
+                        - message: caSecret and insecureSkipVerify cannot both be
+                            set
+                          rule: '!(has(self.insecureSkipVerify) && self.insecureSkipVerify
+                            && has(self.caSecret) && size(self.caSecret) > 0)'
+                    type: object
+                    x-kubernetes-validations:
+                    - message: enabled can only be set under clusters.<cluster>; omit
+                        the store to disable the whole domain
+                      rule: '!has(self.default) || !has(self.default.enabled)'
+                type: object
+              tuning:
+                description: tuning sets limits of the korrel8r search engine. Omitted
+                  fields use the korrel8r defaults.
+                properties:
+                  memoryLimit:
+                    anyOf:
+                    - type: integer
+                    - type: string
+                    description: |-
+                      memoryLimit overrides the memory limit used for memory-pressure cancellation. By default korrel8r uses
+                      GOMEMLIMIT or the container memory limit. A negative value such as -1 disables memory-pressure cancellation.
+                    pattern: ^(\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))(([KMGTPE]i)|[numkMGTPE]|([eE](\+|-)?(([0-9]+(\.[0-9]*)?)|(\.[0-9]+))))?$
+                    x-kubernetes-int-or-string: true
+                  memoryPressureLimit:
+                    description: |-
+                      memoryPressureLimit cancels running searches when memory use reaches this percentage of memoryLimit.
+                      If omitted, korrel8r uses 80.
+                    format: int32
+                    maximum: 100
+                    minimum: 1
+                    type: integer
+                  memoryPressureReset:
+                    description: |-
+                      memoryPressureReset is the percentage below which memory pressure clears. It must be less than
+                      memoryPressureLimit. If omitted, korrel8r uses memoryPressureLimit minus 10.
+                    format: int32
+                    maximum: 99
+                    minimum: 1
+                    type: integer
+                  requestTimeout:
+                    description: |-
+                      requestTimeout cancels a request that lasts longer than this. If omitted, requests do not time out;
+                      each backend still has its own timeout.
+                    type: string
+                  storeRetryInterval:
+                    description: |-
+                      storeRetryInterval is the minimum time between attempts to recreate a store that failed to load.
+                      If omitted, korrel8r uses 10s.
+                    type: string
+                  totalLimit:
+                    description: totalLimit limits the unique result objects retained
+                      by one graph search. 0 means no limit, the default.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                  totalQueryLimit:
+                    description: totalQueryLimit limits the unique queries run by
+                      one graph search. 0 means no limit, the default.
+                    format: int32
+                    minimum: 0
+                    type: integer
+                type: object
+                x-kubernetes-validations:
+                - message: memoryPressureReset must be less than memoryPressureLimit
+                    (default 80)
+                  rule: '!has(self.memoryPressureReset) || self.memoryPressureReset
+                    < (has(self.memoryPressureLimit) ? self.memoryPressureLimit :
+                    80)'
+                - message: requestTimeout must be at least 1s
+                  rule: '!has(self.requestTimeout) || duration(self.requestTimeout)
+                    >= duration(''1s'')'
+                - message: storeRetryInterval must be at least 1s
+                  rule: '!has(self.storeRetryInterval) || duration(self.storeRetryInterval)
+                    >= duration(''1s'')'
+            required:
+            - authentication
+            type: object
+          status:
+            description: status defines the observed state of SignalCorrelation
+            properties:
+              conditions:
+                description: conditions of the CR. Types include Valid and Ready.
+                items:
+                  description: Condition contains details for one aspect of the current
+                    state of this API Resource.
+                  properties:
+                    lastTransitionTime:
+                      description: |-
+                        lastTransitionTime is the last time the condition transitioned from one status to another.
+                        This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      format: date-time
+                      type: string
+                    message:
+                      description: |-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
+                      maxLength: 32768
+                      type: string
+                    observedGeneration:
+                      description: |-
+                        observedGeneration represents the .metadata.generation that the condition was set based upon.
+                        For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                        with respect to the current state of the instance.
+                      format: int64
+                      minimum: 0
+                      type: integer
+                    reason:
+                      description: |-
+                        reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                        Producers of specific condition types may define expected values and meanings for this field,
+                        and whether the values are considered a guaranteed API.
+                        The value should be a CamelCase string.
+                        This field may not be empty.
+                      maxLength: 1024
+                      minLength: 1
+                      pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                      type: string
+                    status:
+                      description: status of the condition, one of True, False, Unknown.
+                      enum:
+                      - "True"
+                      - "False"
+                      - Unknown
+                      type: string
+                    type:
+                      description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                      maxLength: 316
+                      pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                      type: string
+                  required:
+                  - lastTransitionTime
+                  - message
+                  - reason
+                  - status
+                  - type
+                  type: object
+                type: array
+                x-kubernetes-list-map-keys:
+                - type
+                x-kubernetes-list-type: map
+              configHash:
+                description: configHash is the hash of the generated configuration.
+                type: string
+              observedGeneration:
+                description: observedGeneration is the metadata.generation last processed.
+                format: int64
+                type: integer
+              readyReplicas:
+                description: readyReplicas is the number of ready korrel8r replicas.
+                format: int32
+                type: integer
+              version:
+                description: version is the korrel8r version in use, taken from the
+                  image tag.
+                type: string
+            type: object
+        required:
+        - spec
+        type: object
+        x-kubernetes-validations:
+        - message: 'name must be signal-correlation: only one SignalCorrelation is
+            allowed per cluster'
+          rule: self.metadata.name == 'signal-correlation'
+    served: true
+    storage: true
+    subresources:
+      status: {}

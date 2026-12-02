@@ -1,0 +1,127 @@
+---
+weight: 30
+---
+
+# Integrating Network Observability
+
+The `netflow` domain queries the network flows and DNS records that Alauda Container Platform Network Observability stores in ClickHouse. Each workload cluster has its own flow table, `netobserv.flow_logs_<cluster>`.
+
+Signal Correlation reaches the ClickHouse of a cluster in one of two ways:
+
+- **Through the platform cluster API proxy** (default): requests go to the ClickHouse Service in the workload cluster through the platform. No ClickHouse address needs to be exposed. The proxy uses the token of the user who asks, so the user needs permission to proxy to the ClickHouse Service. Platform administrators have this permission.
+- **Directly**: requests go to an HTTPS address of ClickHouse that is reachable from the `global` cluster.
+
+In both cases, Signal Correlation logs in to ClickHouse with a user and a password that you provide.
+
+Signal Correlation only reads flow logs. We recommend that you use a read-only ClickHouse user that can access only the `netobserv` database, instead of the user that writes the flows.
+
+**Prerequisites**
+
+- Alauda Container Platform Network Observability v1.11.6 or later is deployed with ClickHouse on each workload cluster that you want to query. See <ExternalSiteLink name="network-observability-operator" href="/install/operator-deployment.html" children="Deploy with the Operator" />. The examples on this page use the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace from that page.
+- The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
+- `jq` is installed on your workstation.
+
+## Credentials \{#credentials}
+
+Signal Correlation reads the ClickHouse password of each cluster from a Secret in the `signal-correlation-system` namespace. The key is `<cluster>.ck-auth`, where `<cluster>` is the cluster name as shown on the platform.
+
+- The key must exist for every cluster with the `netflow` domain enabled. Without it, queries for the cluster fail.
+- If the user has no password, set the value to an empty string.
+- Changes to the Secret take effect on the next query. No restart is needed.
+
+**Procedure**
+
+1. Set the cluster name, the ClickHouse user, and its password:
+
+    ```bash
+    export CLUSTER="<workload cluster name>"
+    export CK_USER="<ClickHouse user>"
+    export CK_PASSWORD="<ClickHouse password>"
+    ```
+
+2. Create the Secret if it does not exist:
+
+    ```bash {name=config-netflow:create-credentials-secret}
+    kubectl -n signal-correlation-system get secret signal-correlation-netflow || \
+      kubectl -n signal-correlation-system create secret generic signal-correlation-netflow
+    ```
+
+3. Add or update the key of the cluster. The keys of other clusters are kept:
+
+    ```bash {name=config-netflow:set-credentials-key}
+    kubectl -n signal-correlation-system patch secret signal-correlation-netflow --type merge \
+      -p "$(jq -nc --arg k "${CLUSTER}.ck-auth" --arg v "${CK_PASSWORD}" '{stringData: {($k): $v}}')"
+    ```
+
+    For several clusters, repeat steps 1 and 3 for each cluster.
+
+## Configuring the netflow domain
+
+**Procedure**
+
+1. Create a file named `netflow-patch.yaml` with the following content:
+
+    ```yaml title="netflow-patch.yaml" {name=config-netflow:netflow-patch-yaml}
+    spec:
+      stores:
+        netflow:
+          credentialsSecret: signal-correlation-netflow # [!code callout]
+          default:
+            clickhouse: https://erebus.cpaas-system.svc/kubernetes/{cluster}/api/v1/namespaces/cpaas-system/services/clickhouse-netobserv:8123/proxy/ # [!code callout]
+            table: netobserv.flow_logs_{cluster} # [!code callout]
+            user: ${CK_USER}
+          clusters:
+            global: # [!code callout]
+              enabled: false
+    ```
+
+    <Callouts>
+      1. The Secret created in [Credentials](#credentials).
+      2. Reaches the ClickHouse Service `clickhouse-netobserv` in the `cpaas-system` namespace of each cluster through the platform cluster API proxy. Change the namespace and Service name if your ClickHouse differs. Signal Correlation replaces `{cluster}` with the cluster name.
+      3. In the table name, `{cluster}` is replaced with the normalized cluster name: lowercase, with every character other than letters, digits, and `_` replaced by `_`. For example, the table of cluster `Biz-1` is `netobserv.flow_logs_biz_1`.
+      4. Disables the `netflow` domain for a cluster without Network Observability. Add one entry for each such cluster.
+    </Callouts>
+
+2. Apply the configuration:
+
+    ```bash {name=config-netflow:apply-netflow-patch}
+    kubectl patch signalcorrelation signal-correlation --type merge -p "$(envsubst < netflow-patch.yaml)"
+    ```
+
+3. Optional: to reach the ClickHouse of a cluster directly, override its address. Create a file named `netflow-direct-patch.yaml`:
+
+    ```yaml title="netflow-direct-patch.yaml"
+    spec:
+      stores:
+        netflow:
+          clusters:
+            ${CLUSTER}:
+              clickhouse: https://clickhouse.example.com:8443 # [!code callout]
+          tls:
+            insecureSkipVerify: true # [!code callout]
+    ```
+
+    <Callouts>
+      1. The HTTPS address of the ClickHouse of the cluster.
+      2. Connects over TLS without verifying the certificate of ClickHouse. It applies to direct connections only. To verify the certificate instead, see [Configuring TLS](./tls.mdx).
+    </Callouts>
+
+    Apply it:
+
+    ```bash
+    kubectl patch signalcorrelation signal-correlation --type merge -p "$(envsubst < netflow-direct-patch.yaml)"
+    ```
+
+**Verification**
+
+1. Wait for the instance to become ready:
+
+    ```bash {name=config-netflow:wait-ready}
+    kubectl wait signalcorrelation/signal-correlation --for=condition=Ready --timeout=5m
+    ```
+
+    If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
+
+2. Call `list_domains` for the workload cluster, as described in [Verifying the Installation](../installing/verifying-the-installation.mdx#verifying-mcp), with `X-Cluster-Name` set to `${CLUSTER}`. The output includes `netflow`.
+
+For the limits of network flow queries, see [Limitations](../using/limitations.mdx).

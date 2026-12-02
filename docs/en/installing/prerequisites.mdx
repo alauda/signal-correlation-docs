@@ -1,0 +1,47 @@
+---
+weight: 10
+---
+
+# Prerequisites
+
+Before you install Signal Correlation, make sure that your environment meets the following requirements.
+
+## Platform requirements
+
+- Alauda Container Platform 4.3 or later.
+- Signal Correlation is installed on the `global` cluster only. It queries workload clusters through the platform, so nothing is installed on workload clusters.
+- You have platform administrator permissions and an active ACP CLI (`kubectl`) session on the `global` cluster.
+- cert-manager and the `cpaas-ca` ClusterIssuer are available on the `global` cluster. The platform provides both by default. Signal Correlation uses them to issue its serving certificate.
+
+  Verify that the ClusterIssuer is ready:
+
+  ```bash {name=prerequisites:check-cpaas-ca}
+  kubectl get clusterissuer cpaas-ca
+  ```
+
+  **Example output**
+
+  ```bash {name=prerequisites:check-cpaas-ca-output}
+  NAME       READY   AGE
+  cpaas-ca   True    10d
+  ```
+
+  If you cannot use cert-manager, you can provide your own serving certificate instead. See [Configuring TLS](../configuring/tls.mdx).
+
+- The Alauda Container Platform Signal Correlation Operator package is uploaded to the platform. Download the package and upload it with the platform's package upload tool (`violet`), as you do for other Operator packages.
+
+## Data sources
+
+Each domain of Signal Correlation reads from a backend. The `k8s`, `metric`, `alert`, and `log` domains use services that the platform provides and are configured when you create the instance. The `trace` and `netflow` domains require additional products:
+
+| Domain | Requirement | Configuration |
+| --- | --- | --- |
+| `k8s` | None | [Creating the Instance](./creating-the-instance.mdx) |
+| `metric`, `alert` | Platform monitoring (Prometheus or VictoriaMetrics) on each cluster to query | [Creating the Instance](./creating-the-instance.mdx) |
+| `log` | Platform logging with ClickHouse storage on each cluster to query | [Creating the Instance](./creating-the-instance.mdx) |
+| `trace` | Alauda Container Platform Distributed Tracing v2.2 or later in multi-tenant mode | [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx) |
+| `netflow` | Alauda Container Platform Network Observability v1.11.6 or later | [Integrating Network Observability](../configuring/integrating-network-observability.mdx) |
+
+The `trace` and `netflow` domains are optional. You can add them after the installation.
+
+To use Signal Correlation from the AI assistant, Alauda Hyperflux v1.7.1 or later must be installed on the `global` cluster. See [Integrating with Alauda Hyperflux](../using/integrating-with-hyperflux.mdx).

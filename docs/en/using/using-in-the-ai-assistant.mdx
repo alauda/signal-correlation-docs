@@ -1,0 +1,45 @@
+---
+weight: 50
+---
+
+# Using Signal Correlation in the AI Assistant
+
+After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses it when a question involves related signals, such as the call chain of a slow request, the workload that an alert is about, or the network peers of a Pod. You do not call the tools yourself. The examples on this page use the HotROD application from [Deploying the HotROD Example](./deploying-the-hotrod-example.mdx).
+
+**Prerequisites**
+
+- Signal Correlation is registered in Alauda Hyperflux. See [Integrating with Alauda Hyperflux](./integrating-with-hyperflux.mdx).
+- You are logged in to the web console as a platform administrator.
+
+## Asking a question
+
+1. In the web console, open a page of the cluster that you want to ask about, for example the workload cluster where HotROD runs. The assistant queries the cluster of the current page.
+2. Open the AI assistant of Alauda Hyperflux.
+3. Describe the symptom, including the namespace or workload if you know it. You do not need to name the signal types or the tools.
+
+## Example questions
+
+| Question | Domains that the assistant is expected to use |
+| --- | --- |
+| Requests to the HotROD application are sometimes slow. The frontend runs in namespace `hotrod-front` and calls services in `hotrod-back`. Which call is slow? | `k8s`, `trace` |
+| The alert `HotRODFrontendBusy` is firing. What does it point to, and what other data is related to it? | `alert`, `k8s`, `metric`, `log`, `trace`, `netflow` |
+| Which Pods does the frontend Pod in namespace `hotrod-front` talk to over the network? | `k8s`, `netflow` |
+| Show the recent logs and events of the `driver` workload in namespace `hotrod-back`. | `k8s`, `log` |
+
+For the HotROD example, the answers are expected to look as follows. The exact wording depends on the model.
+
+- **Slow call**: the assistant searches the spans of `hotrod-front` and `hotrod-back`, compares the client and server spans of each call, and reports that the `driver.DriverService/FindNearest` call to `driver` in `hotrod-back` takes most of the time. It can cite trace IDs and the retry errors in the `driver` logs.
+- **Alert**: the assistant reports that `HotRODFrontendBusy` is firing for the `frontend` Deployment in `hotrod-front`, and lists the related Pod, metrics, logs, traces, and network flows.
+- **Network peers**: the assistant lists the Pods that `frontend` connects to, such as `customer`, `route`, `driver`, the cluster DNS, and the OpenTelemetry Collector, with their namespaces and ports.
+
+## Reading the answer
+
+- When the assistant uses Signal Correlation, its tool calls start with `signal-correlation__`, for example `signal-correlation__create_goals_graph`. For what each tool does, see [Tools](./integrating-with-hyperflux.mdx#tools).
+- A correlation graph is a map of the data that is related to an object, not a proof of cause. Check the objects that the assistant cites before you act on its conclusion. See [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
+- By default, queries cover the last hour. To ask about an earlier time, state the time range in the question.
+
+## When a data source is not available
+
+If a domain is not configured for the current cluster, for example because Distributed Tracing is not installed there, Signal Correlation reports that the data source is not available on the cluster instead of returning an empty result. The assistant then tells you that the data is unavailable, instead of concluding that there is no problem. To add the data source, see [Per-Cluster Configuration](../configuring/per-cluster-configuration.mdx).
+
+If the backend of a domain cannot be reached, the assistant reports that the query failed. Data may still exist in that backend.

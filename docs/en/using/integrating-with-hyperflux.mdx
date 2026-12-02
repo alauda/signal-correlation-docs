@@ -1,0 +1,175 @@
+---
+weight: 10
+---
+
+# Integrating with Alauda Hyperflux
+
+The AI assistant of Alauda Hyperflux uses Signal Correlation through two ConfigMaps that the Operator generates in the `cpaas-system` namespace:
+
+| ConfigMap | Content | Purpose |
+| --- | --- | --- |
+| `signal-correlation-mcp` | The MCP server configuration | Lets the assistant call the Signal Correlation tools. |
+| `signal-correlation-skill` | A skill | Tells the assistant when to use the tools, for example for questions about call chains, alerts, or network traffic. |
+
+The names come from `spec.hyperflux` of the `SignalCorrelation` resource. Register both ConfigMaps in Alauda Hyperflux.
+
+**Prerequisites**
+
+- Alauda Hyperflux v1.7.1 or later is installed on the `global` cluster. See <ExternalSiteLink name="hyperflux" href="/install.html" children="Install Alauda Hyperflux" />.
+- The `HyperfluxConfigMap` and `HyperfluxSkill` conditions of the Signal Correlation instance are `True`. See [Status conditions](../installing/creating-the-instance.mdx#status-conditions).
+
+## MCP server configuration
+
+Check the generated MCP server configuration:
+
+```bash {name=hyperflux:get-mcp-configmap}
+kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data.servers\.yaml}'
+```
+
+**Example output**
+
+```yaml {name=hyperflux:get-mcp-configmap-output}
+- name: signal-correlation
+  url: https://signal-correlation.signal-correlation-system.svc:8443/mcp
+  transport: streamable_http
+  tls_verify: false
+  forward_headers:
+    Authorization: acp_user_token
+    X-Cluster-Name: acp_cluster
+```
+
+- `forward_headers` passes the token of the current user and the cluster of the current page to Signal Correlation with every tool call. Signal Correlation therefore queries the cluster that the user is looking at, with the permissions of that user.
+- `tls_verify: false` makes the assistant connect over TLS without verifying the serving certificate.
+- Do not add static `headers` to this configuration, and do not edit the ConfigMap. The Operator restores its content.
+
+## Registering the MCP server \{#registering-mcp}
+
+**Procedure**
+
+1. In the web console, navigate to **Administrator** > **Marketplace** > **Cluster Plugins**, and update the **Alauda Hyperflux** Cluster Plugin of the `global` cluster.
+2. In **Extra MCP Servers ConfigMaps**, add `signal-correlation-mcp`.
+3. Save the configuration. Alauda Hyperflux restarts automatically.
+
+For details about external MCP servers, see <ExternalSiteLink name="hyperflux" href="/how-to/configure-external-mcp.html" children="Configure External MCP Servers" />.
+
+## Registering the skill \{#registering-skill}
+
+**Procedure**
+
+1. In the same Cluster Plugin form, turn on **Enable Skills**.
+2. In **Skills ConfigMaps**, add `signal-correlation-skill`.
+3. Save the configuration. Alauda Hyperflux restarts automatically.
+
+For details about skills, see <ExternalSiteLink name="hyperflux" href="/how-to/custom-skills.html" children="Create Custom Skills" />.
+
+## Registering via the CLI
+
+Instead of the form, you can register both ConfigMaps in the `ModuleInfo` resource of the Alauda Hyperflux Cluster Plugin. The commands use `jq`.
+
+:::warning
+Each entry of `extraMCPServersConfigMaps` and `skillsConfigMaps` must be an object with a `cmName` field. If an entry is a plain string, the `ModuleInfo` resource becomes `Failed`.
+:::
+
+**Procedure**
+
+1. Find the `ModuleInfo` resource:
+
+    ```bash {name=hyperflux:get-moduleinfo}
+    export MODULEINFO=$(kubectl get moduleinfo -l cpaas.io/module-name=alauda-hyperflux,cpaas.io/cluster-name=global -o jsonpath='{.items[0].metadata.name}')
+    ```
+
+2. Add the two ConfigMaps and enable skills, keeping the ConfigMaps that are already registered:
+
+    ```bash {name=hyperflux:register}
+    PATCH=$(kubectl get moduleinfo "${MODULEINFO}" -o json | jq -c '
+      .spec.config.smartdoc as $s
+      | {spec: {config: {smartdoc: {
+          enableSkills: true,
+          extraMCPServersConfigMaps: ((($s.extraMCPServersConfigMaps // []) | map(select(.cmName != "signal-correlation-mcp"))) + [{cmName: "signal-correlation-mcp"}]),
+          skillsConfigMaps: ((($s.skillsConfigMaps // []) | map(select(.cmName != "signal-correlation-skill"))) + [{cmName: "signal-correlation-skill"}])
+        }}}}')
+    kubectl patch moduleinfo "${MODULEINFO}" --type merge -p "${PATCH}"
+    ```
+
+3. Wait until the Cluster Plugin has added the two ConfigMaps to the Alauda Hyperflux Deployment, for up to 10 minutes:
+
+    ```bash {name=hyperflux:wait-configmaps-mounted}
+    for i in $(seq 1 120); do
+      MOUNTED=$(kubectl -n cpaas-system get deployment smart-doc \
+        -o jsonpath='{range .spec.template.spec.volumes[*]}{.configMap.name}{"\n"}{end}')
+      MISSING=$(printf 'signal-correlation-mcp\nsignal-correlation-skill\n' | grep -vxF "${MOUNTED}")
+      [ -z "${MISSING}" ] && break
+      sleep 5
+    done
+    if [ -n "${MISSING}" ]; then
+      echo "ConfigMaps not mounted to smart-doc: ${MISSING}" >&2
+      false
+    fi
+    ```
+
+4. Wait for Alauda Hyperflux to restart:
+
+    ```bash {name=hyperflux:wait-smart-doc}
+    kubectl -n cpaas-system rollout status deployment/smart-doc --timeout=10m
+    ```
+
+## Verifying the registration
+
+Check the startup logs of Alauda Hyperflux:
+
+```bash {name=hyperflux:check-logs}
+kubectl -n cpaas-system logs -l app=smart-doc -c serve --tail=-1 | grep -E "Extra MCP signal-correlation|\[skills\] loaded"
+```
+
+**Example output**
+
+```bash {name=hyperflux:check-logs-output}
+... - INFO - Extra MCP signal-correlation loaded 6 tools: ['signal-correlation__create_goals_graph', 'signal-correlation__create_neighbors_graph', 'signal-correlation__get_objects', 'signal-correlation__help', 'signal-correlation__list_domain_classes', 'signal-correlation__list_domains']
+... - INFO - [skills] loaded 5 skill(s) (built-in=4, admin=1 from /opt/skills), threshold=0.35, vec_dim=768
+```
+
+The number of skills depends on your configuration. `admin=1` or more means that the skill is loaded.
+
+## Tools \{#tools}
+
+Alauda Hyperflux adds the server name as a prefix to each tool. All tools are read-only:
+
+| Tool | Purpose |
+| --- | --- |
+| `signal-correlation__list_domains` | Lists the domains that are available on the current cluster. |
+| `signal-correlation__list_domain_classes` | Lists the classes of a domain. |
+| `signal-correlation__help` | Returns the query syntax and examples of a domain. |
+| `signal-correlation__create_neighbors_graph` | Builds a neighbors graph from a starting object. |
+| `signal-correlation__create_goals_graph` | Builds a goals graph from a starting object to the requested classes. |
+| `signal-correlation__get_objects` | Runs a query and returns the objects. |
+
+These names appear in the answers of the assistant when it uses Signal Correlation. For the terms, see [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
+
+## Restarting after an update
+
+Alauda Hyperflux reads registered ConfigMaps only when it starts. Adding or removing a ConfigMap name restarts it automatically, but a change to the content of a registered ConfigMap does not. The content can change when you upgrade the Operator. After such a change, restart Alauda Hyperflux:
+
+```bash {name=hyperflux:restart-smart-doc}
+kubectl -n cpaas-system rollout restart deployment/smart-doc
+```
+
+```bash {name=hyperflux:wait-smart-doc-restart}
+kubectl -n cpaas-system rollout status deployment/smart-doc --timeout=10m
+```
+
+## Unregistering \{#unregistering}
+
+Remove `signal-correlation-mcp` from **Extra MCP Servers ConfigMaps** and `signal-correlation-skill` from **Skills ConfigMaps** in the Cluster Plugin form, and save the configuration.
+
+Via the CLI:
+
+```bash {name=hyperflux:unregister}
+export MODULEINFO=$(kubectl get moduleinfo -l cpaas.io/module-name=alauda-hyperflux,cpaas.io/cluster-name=global -o jsonpath='{.items[0].metadata.name}')
+PATCH=$(kubectl get moduleinfo "${MODULEINFO}" -o json | jq -c '
+  .spec.config.smartdoc as $s
+  | {spec: {config: {smartdoc: {
+      extraMCPServersConfigMaps: (($s.extraMCPServersConfigMaps // []) | map(select(.cmName != "signal-correlation-mcp"))),
+      skillsConfigMaps: (($s.skillsConfigMaps // []) | map(select(.cmName != "signal-correlation-skill")))
+    }}}}')
+kubectl patch moduleinfo "${MODULEINFO}" --type merge -p "${PATCH}"
+```

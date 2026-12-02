@@ -9,8 +9,12 @@
     "translate": "doom translate"
   },
   "devDependencies": {
-    "@alauda/doom": "^1.18.2",
+    "@alauda/doom": "^1.21.0",
     "simple-git-hooks": "^2.13.1"
   },
-  "simple-git-hooks": {}
+  "simple-git-hooks": {},
+  "resolutions": {
+    "eslint-plugin-mdx": "3.7.0",
+    "eslint-mdx": "3.7.0"
+  }
 }

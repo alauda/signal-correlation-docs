@@ -1,0 +1,443 @@
+---
+weight: 30
+---
+
+# Deploying the HotROD Example
+
+HotROD is a small ride-sharing demo application from the Jaeger project. It produces traces, logs, metrics, and network flows on its own, with some slow and failing calls, so you can try Signal Correlation without your own application. This page deploys HotROD on a workload cluster in two namespaces and creates an alert for it:
+
+| Namespace | Workloads |
+| --- | --- |
+| `hotrod-front` | `frontend`, `customer`, and `loadgen`, which sends a request to `frontend` every few seconds |
+| `hotrod-back` | `driver` and `route` |
+
+`frontend` calls the services in `hotrod-back` across namespaces, so the example shows correlation across namespaces.
+
+**Prerequisites**
+
+- Multi-tenant distributed tracing is installed on the workload cluster, and Signal Correlation is configured for it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
+- Optional: Network Observability is installed on the workload cluster and configured for Signal Correlation. See [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
+- `kubectl` is connected to the workload cluster.
+- The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `library/busybox:1.36` from Docker Hub. In an offline environment, synchronize the two images to a registry that the cluster can reach, keeping the repository paths, and set `REGISTRY` to that registry in the next step.
+- GNU `envsubst` is installed on your workstation.
+
+## Deploying HotROD
+
+**Procedure**
+
+1. Set the variables:
+
+    ```bash
+    export CLUSTER="<workload cluster name>"
+    export JAEGER_NS="<namespace of distributed tracing>"
+    export REGISTRY="docker.io"
+    ```
+
+    `JAEGER_NS` is the namespace where the platform OpenTelemetry Collector of distributed tracing runs, for example `jaeger-system`.
+
+2. Create the namespaces:
+
+    ```bash {name=hotrod:create-namespace-front}
+    kubectl get namespace hotrod-front || kubectl create namespace hotrod-front
+    ```
+
+    ```bash {name=hotrod:create-namespace-back}
+    kubectl get namespace hotrod-back || kubectl create namespace hotrod-back
+    ```
+
+3. Create a file named `hotrod-front.yaml` with the following content:
+
+    ```yaml title="hotrod-front.yaml" {name=hotrod:hotrod-front-yaml}
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: frontend
+      namespace: hotrod-front
+    spec:
+      selector:
+        matchLabels:
+          app: frontend
+      template:
+        metadata:
+          labels:
+            app: frontend
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: hotrod
+            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            args:
+            - frontend
+            - --customer-service-hostname=customer.hotrod-front.svc
+            - --route-service-hostname=route.hotrod-back.svc
+            - --driver-service-hostname=driver.hotrod-back.svc
+            env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+            ports:
+            - containerPort: 8080
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: frontend
+      namespace: hotrod-front
+    spec:
+      selector:
+        app: frontend
+      ports:
+      - name: http
+        port: 8080
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: customer
+      namespace: hotrod-front
+    spec:
+      selector:
+        matchLabels:
+          app: customer
+      template:
+        metadata:
+          labels:
+            app: customer
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: hotrod
+            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            args:
+            - customer
+            env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+            ports:
+            - containerPort: 8081
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: customer
+      namespace: hotrod-front
+    spec:
+      selector:
+        app: customer
+      ports:
+      - name: http
+        port: 8081
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: loadgen
+      namespace: hotrod-front
+    spec:
+      selector:
+        matchLabels:
+          app: loadgen
+      template:
+        metadata:
+          labels:
+            app: loadgen
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: loadgen
+            image: ${REGISTRY}/library/busybox:1.36
+            command:
+            - sh
+            - -c
+            - while true; do for c in 123 392 731 567; do wget -q -O /dev/null "http://frontend:8080/dispatch?customer=$c&nonse=$RANDOM"
+              && echo "ok customer=$c" || echo "fail customer=$c"; sleep 5; done; done
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 5m
+                memory: 16Mi
+              limits:
+                cpu: 50m
+                memory: 64Mi
+    ```
+
+4. Create a file named `hotrod-back.yaml` with the following content:
+
+    ```yaml title="hotrod-back.yaml" {name=hotrod:hotrod-back-yaml}
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: route
+      namespace: hotrod-back
+    spec:
+      selector:
+        matchLabels:
+          app: route
+      template:
+        metadata:
+          labels:
+            app: route
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: hotrod
+            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            args:
+            - route
+            env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+            ports:
+            - containerPort: 8083
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: route
+      namespace: hotrod-back
+    spec:
+      selector:
+        app: route
+      ports:
+      - name: http
+        port: 8083
+    ---
+    apiVersion: apps/v1
+    kind: Deployment
+    metadata:
+      name: driver
+      namespace: hotrod-back
+    spec:
+      selector:
+        matchLabels:
+          app: driver
+      template:
+        metadata:
+          labels:
+            app: driver
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+          - name: hotrod
+            image: ${REGISTRY}/jaegertracing/example-hotrod:2.23.0
+            args:
+            - driver
+            env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://otel-collector.${JAEGER_NS}.svc.cluster.local:4318
+            ports:
+            - containerPort: 8082
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 200m
+                memory: 256Mi
+    ---
+    apiVersion: v1
+    kind: Service
+    metadata:
+      name: driver
+      namespace: hotrod-back
+    spec:
+      selector:
+        app: driver
+      ports:
+      - name: http
+        port: 8082
+    ```
+
+5. Deploy HotROD:
+
+    ```bash {name=hotrod:apply-hotrod-front}
+    envsubst '${REGISTRY} ${JAEGER_NS}' < hotrod-front.yaml | kubectl apply -f -
+    ```
+
+    ```bash {name=hotrod:apply-hotrod-back}
+    envsubst '${REGISTRY} ${JAEGER_NS}' < hotrod-back.yaml | kubectl apply -f -
+    ```
+
+    The variable list makes `envsubst` replace only `REGISTRY` and `JAEGER_NS`, and keep the shell variables of the `loadgen` command.
+
+**Verification**
+
+1. Wait for the workloads to become available:
+
+    ```bash {name=hotrod:wait-frontend}
+    kubectl -n hotrod-front rollout status deployment/frontend --timeout=5m
+    ```
+
+    ```bash {name=hotrod:wait-customer}
+    kubectl -n hotrod-front rollout status deployment/customer --timeout=5m
+    ```
+
+    ```bash {name=hotrod:wait-loadgen}
+    kubectl -n hotrod-front rollout status deployment/loadgen --timeout=5m
+    ```
+
+    ```bash {name=hotrod:wait-route}
+    kubectl -n hotrod-back rollout status deployment/route --timeout=5m
+    ```
+
+    ```bash {name=hotrod:wait-driver}
+    kubectl -n hotrod-back rollout status deployment/driver --timeout=5m
+    ```
+
+2. Check that `loadgen` gets responses:
+
+    ```bash {name=hotrod:check-loadgen-logs}
+    kubectl -n hotrod-front logs deployment/loadgen --tail=4
+    ```
+
+    **Example output**
+
+    ```bash {name=hotrod:check-loadgen-logs-output}
+    ok customer=123
+    ok customer=392
+    ok customer=731
+    ok customer=567
+    ```
+
+    The responses for customer `567` occasionally fail, which is part of the demo.
+
+3. In the Jaeger UI of the workload cluster, select a service such as `frontend.hotrod-front`. Traces of HotROD appear within a minute.
+
+## Creating an alert
+
+The following alert rule fires as long as `frontend` uses CPU, so that you have an active alert to ask about.
+
+**Procedure**
+
+1. Create a file named `hotrod-alert.yaml` with the following content:
+
+    ```yaml title="hotrod-alert.yaml" {name=hotrod:hotrod-alert-yaml}
+    apiVersion: monitoring.coreos.com/v1
+    kind: PrometheusRule
+    metadata:
+      name: hotrod-frontend-cpu
+      namespace: hotrod-front
+      labels:
+        prometheus: kube-prometheus # [!code callout]
+    spec:
+      groups:
+      - name: hotrod
+        rules:
+        - alert: HotRODFrontendBusy
+          expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace="hotrod-front",pod=~"frontend-.*",container!=""}[5m])) > 0
+          for: 0s
+          labels: # [!code callout]
+            alert_cluster: ${CLUSTER}
+            alert_indicator: custom
+            alert_involved_object_kind: Deployment
+            alert_involved_object_name: frontend
+            alert_involved_object_namespace: hotrod-front
+            alert_involved_object_options: Single
+            alert_name: HotRODFrontendBusy
+            alert_namespace: hotrod-front
+            alert_resource: hotrod-frontend-cpu
+            severity: Low
+          annotations:
+            summary: The HotROD frontend is using CPU.
+    ```
+
+    <Callouts>
+      1. The label that the platform monitoring uses to select alert rules. The rule works with both Prometheus and VictoriaMetrics.
+      2. The platform alert labels. `alert_involved_object_*` relates the alert to the `frontend` Deployment, and `alert_resource` names the alert rule.
+    </Callouts>
+
+2. Create the alert rule:
+
+    ```bash {name=hotrod:apply-hotrod-alert}
+    envsubst '${CLUSTER}' < hotrod-alert.yaml | kubectl apply -f -
+    ```
+
+**Verification**
+
+The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. You can see the alert in the alert pages of the web console for the workload cluster.
+
+## Next steps
+
+Ask the AI assistant about HotROD. See [Using Signal Correlation in the AI Assistant](./using-in-the-ai-assistant.mdx).
+
+## Cleanup \{#cleanup}
+
+1. Delete the alert rule:
+
+    ```bash {name=hotrod:delete-hotrod-alert}
+    kubectl -n hotrod-front delete prometheusrule hotrod-frontend-cpu --ignore-not-found
+    ```
+
+2. Delete the namespaces:
+
+    ```bash {name=hotrod:delete-namespace-front}
+    kubectl delete namespace hotrod-front --ignore-not-found
+    ```
+
+    ```bash {name=hotrod:delete-namespace-back}
+    kubectl delete namespace hotrod-back --ignore-not-found
+    ```
