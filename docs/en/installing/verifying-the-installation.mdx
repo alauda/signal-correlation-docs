@@ -59,13 +59,19 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
     202
     ```
 
-5. Call the `list_domains` tool for the `global` cluster:
+5. Set the cluster to check. The example checks the `global` cluster:
+
+    ```bash
+    export CLUSTER="global"
+    ```
+
+    Call the `list_domains` tool for the cluster:
 
     ```bash {name=verify-install:list-domains}
     curl -sk -X POST "${MCP_URL}" \
       -H "Authorization: Bearer ${TOKEN}" \
       -H "Mcp-Session-Id: ${MCP_SESSION}" \
-      -H "X-Cluster-Name: global" \
+      -H "X-Cluster-Name: ${CLUSTER}" \
       -H "Content-Type: application/json" \
       -H "Accept: application/json, text/event-stream" \
       -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_domains","arguments":{}}}' \
@@ -81,7 +87,7 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
     metric
     ```
 
-    The output lists the domains that are available on the cluster named in the `X-Cluster-Name` header. To check a workload cluster, replace `global` with the name of the cluster.
+    The output lists the domains that are available on the cluster in `CLUSTER`. To check a workload cluster, set `CLUSTER` to the name of the cluster.
 
     If the output is empty, print the raw response by removing the `jq` command. A user who is not a platform administrator gets an error that contains `403 Forbidden`.
 

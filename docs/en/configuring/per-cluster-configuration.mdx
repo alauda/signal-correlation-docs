@@ -21,7 +21,7 @@ spec:
     netflow:
       credentialsSecret: signal-correlation-netflow
       default:
-        clickhouse: https://erebus.cpaas-system.svc/kubernetes/{cluster}/api/v1/namespaces/cpaas-system/services/clickhouse-netobserv:8123/proxy/
+        clickhouse: https://erebus.cpaas-system.svc/kubernetes/{cluster}/api/v1/namespaces/<ClickHouse namespace>/services/<ClickHouse Service>:<ClickHouse port>/proxy/
         table: netobserv.flow_logs_{cluster}
         user: <ClickHouse user>
       clusters:

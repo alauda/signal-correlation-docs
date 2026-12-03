@@ -15,10 +15,10 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
 
 **Procedure**
 
-1. Set the Platform Access Address, for example `https://acp.example.com`:
+1. Get the Platform Access Address, for example `https://acp.example.com`:
 
-    ```bash
-    export PLATFORM_URL="<Platform Access Address>"
+    ```bash {name=config-trace:get-platform-url}
+    export PLATFORM_URL=$(kubectl -n kube-public get configmap global-info -o jsonpath='{.data.platformURL}')
     ```
 
 2. Create a file named `trace-patch.yaml` with the following content:
@@ -57,6 +57,6 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
 
     If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
-2. Run steps 1–6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp), and in step 5 set `X-Cluster-Name` to the name of a workload cluster with tracing. The output includes `trace`.
+2. Run steps 1–6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp), and in step 5 set `CLUSTER` to the name of a workload cluster with tracing. The output includes `trace`.
 
 For the limits of trace queries, see [Limitations](../using/limitations.mdx).
