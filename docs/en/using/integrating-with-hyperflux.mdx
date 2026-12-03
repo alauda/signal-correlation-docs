@@ -43,6 +43,10 @@ kubectl -n cpaas-system get configmap signal-correlation-mcp -o jsonpath='{.data
 
 ## Registering via the web console
 
+:::note
+If Alauda Hyperflux uses an existing credentials Secret, the **Update** dialog of Alauda Hyperflux v1.7.1 cannot be submitted, because it requires the hidden **LLM API Key** field. In this case, register and unregister via the CLI.
+:::
+
 ### Registering the MCP server \{#registering-mcp}
 
 **Procedure**
@@ -147,10 +151,10 @@ These names appear in the answers of the assistant when it uses Signal Correlati
 
 ## Restarting after an update
 
-Alauda Hyperflux reads registered ConfigMaps only when it starts. Adding or removing a ConfigMap name restarts it automatically, but a change to the content of a registered ConfigMap does not. The content can change when you upgrade the Operator. After such a change, restart Alauda Hyperflux:
+Alauda Hyperflux reads registered ConfigMaps only when it starts. Adding or removing a ConfigMap name restarts it automatically, but a change to the content of a registered ConfigMap does not. The content can change when you upgrade the Operator. After such a change, restart Alauda Hyperflux by deleting its Pod:
 
 ```bash {name=hyperflux:restart-smart-doc}
-kubectl -n cpaas-system rollout restart deployment/smart-doc
+kubectl -n cpaas-system delete pod -l app=smart-doc
 ```
 
 ```bash {name=hyperflux:wait-smart-doc-restart}
