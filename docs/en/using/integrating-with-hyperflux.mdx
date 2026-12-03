@@ -134,20 +134,7 @@ kubectl -n cpaas-system logs -l app=smart-doc -c serve --tail=-1 | grep -E "Extr
 
 The number of skills depends on your configuration. `admin=1` or more means that the skill is loaded.
 
-## Tools \{#tools}
-
-Alauda Hyperflux adds the server name as a prefix to each tool. All tools are read-only:
-
-| Tool | Purpose |
-| --- | --- |
-| `signal-correlation__list_domains` | Lists the domains that are available on the current cluster. |
-| `signal-correlation__list_domain_classes` | Lists the classes of a domain. |
-| `signal-correlation__help` | Returns the query syntax and examples of a domain. |
-| `signal-correlation__create_neighbors_graph` | Builds a neighbors graph from a starting object. |
-| `signal-correlation__create_goals_graph` | Builds a goals graph from a starting object to the requested classes. |
-| `signal-correlation__get_objects` | Runs a query and returns the objects. |
-
-These names appear in the answers of the assistant when it uses Signal Correlation. For the terms, see [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
+Alauda Hyperflux adds the server name as a prefix to each tool. For what each tool does, see [Tools](../apis/mcp-server.mdx#tools).
 
 ## Restarting after an update
 

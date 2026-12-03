@@ -31,6 +31,7 @@ A query selects objects. Its format is `domain:class:selector`, where the select
 | `log:application:{"namespace":"hotrod-front","name":"<pod>"}` | Logs of one Pod |
 | `trace:span:{resource.k8s.namespace.name="hotrod-back" && status=error}` | Failed spans in a namespace |
 | `alert:alert:{"alert_resource":"hotrod-frontend-cpu"}` | Alerts raised by one alert rule |
+| `alert:alert:[{"alert_involved_object_namespace":"hotrod-front"},{"namespace":"hotrod-front"}]` | All alerts of a namespace, including cluster-level alerts and event alerts, which carry the namespace only in the `namespace` label |
 
 Each domain reads its objects from a **store**, which is the backend of the domain in the current cluster, such as the platform logging service for `log`.
 
