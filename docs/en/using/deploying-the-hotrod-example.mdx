@@ -17,7 +17,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
 - Multi-tenant distributed tracing is installed on the workload cluster, and Signal Correlation is configured for it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
 - Optional: Network Observability is installed on the workload cluster and configured for Signal Correlation. See [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
-- A project that includes the workload cluster. The HotROD namespaces are created in this project, so that you can open them in the web console.
+- A project that includes the workload cluster, for example `hotrod`. The HotROD namespaces are created in this project, so that you can open them in the web console.
 - `kubectl` is connected to the workload cluster.
 - The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `curlimages/curl:8.16.0`. In an offline environment, synchronize the two images to a registry that the cluster can reach, and set `HOTROD_IMAGE` and `CURL_IMAGE` to the synchronized images in the next step.
 - GNU `envsubst` is installed on your workstation.
@@ -30,7 +30,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     ```bash
     export CLUSTER="<workload cluster name>"
-    export PROJECT="<project name>"
+    export PROJECT="hotrod"
     export HOTROD_IMAGE="jaegertracing/example-hotrod:2.23.0"
     export CURL_IMAGE="curlimages/curl:8.16.0"
     export OTLP_ENDPOINT="http://otel-collector.jaeger-system.svc.cluster.local:4318"
