@@ -17,8 +17,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
 - Multi-tenant distributed tracing is installed on the workload cluster, and Signal Correlation is configured for it. See [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
 - Optional: Network Observability is installed on the workload cluster and configured for Signal Correlation. See [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
-- A project that includes the workload cluster, for example `hotrod`. The HotROD namespaces are created in this project, so that you can open them in the web console.
-- `kubectl` is connected to the workload cluster.
+- `kubectl` is connected to the workload cluster. To create and delete the project of HotROD, you also need a `kubectl` session on the `global` cluster as a platform administrator.
 - The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `curlimages/curl:8.16.0`. In an offline environment, synchronize the two images to a registry that the cluster can reach, and set `HOTROD_IMAGE` and `CURL_IMAGE` to the synchronized images in the next step.
 - GNU `envsubst` is installed on your workstation.
 
@@ -38,7 +37,23 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     `OTLP_ENDPOINT` is the OTLP HTTP endpoint of the platform OpenTelemetry Collector of distributed tracing. The example is the address of the default deployment.
 
-2. Create the namespaces in the project:
+2. On the `global` cluster, create a project that includes the workload cluster, so that you can select the project and the HotROD namespaces in the web console:
+
+    ```bash {name=hotrod:create-project}
+    kubectl get projects.auth.alauda.io "${PROJECT}" || kubectl create -f - <<EOF
+    apiVersion: auth.alauda.io/v1
+    kind: Project
+    metadata:
+      name: ${PROJECT}
+    spec:
+      clusters:
+      - name: ${CLUSTER}
+    EOF
+    ```
+
+    If the project already exists, the command does not change it. Make sure that the project includes the workload cluster.
+
+3. On the workload cluster, create the namespaces in the project:
 
     ```bash {name=hotrod:create-namespace-front}
     kubectl get namespace hotrod-front || kubectl create namespace hotrod-front
@@ -50,7 +65,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
     kubectl label namespace hotrod-back cpaas.io/project="${PROJECT}" --overwrite
     ```
 
-3. Create a file named `hotrod-front.yaml` with the following content:
+4. Create a file named `hotrod-front.yaml` with the following content:
 
     ```yaml title="hotrod-front.yaml" {name=hotrod:hotrod-front-yaml}
     apiVersion: apps/v1
@@ -205,7 +220,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
                 memory: 64Mi
     ```
 
-4. Create a file named `hotrod-back.yaml` with the following content:
+5. Create a file named `hotrod-back.yaml` with the following content:
 
     ```yaml title="hotrod-back.yaml" {name=hotrod:hotrod-back-yaml}
     apiVersion: apps/v1
@@ -317,7 +332,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
         port: 8082
     ```
 
-5. Deploy HotROD:
+6. Deploy HotROD:
 
     ```bash {name=hotrod:apply-hotrod-front}
     envsubst '${HOTROD_IMAGE} ${CURL_IMAGE} ${OTLP_ENDPOINT}' < hotrod-front.yaml | kubectl apply -f -
@@ -411,7 +426,7 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
 
 **Verification**
 
-The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. To see the alert in the web console, open the `hotrod-front` namespace of the project. The **Alerts** card on the **Overview** page counts the alert. Click the icon next to **Alerts** to list it as `hotrod-frontend-cpu`.
+The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. To see the alert in the web console, select the project in **Alauda Container Platform**, and open the `hotrod-front` namespace. The **Alerts** card on the **Overview** page counts the alert. Click the icon next to **Alerts** to list it as `hotrod-frontend-cpu`.
 
 ## Next steps
 
@@ -429,4 +444,10 @@ Ask the AI assistant about HotROD. See [Using Signal Correlation in the AI Assis
 
     ```bash {name=hotrod:delete-namespaces}
     kubectl delete namespace hotrod-front hotrod-back --ignore-not-found
+    ```
+
+3. If you created the project only for this example, delete it on the `global` cluster:
+
+    ```bash {name=hotrod:delete-project}
+    kubectl delete projects.auth.alauda.io "${PROJECT}" --ignore-not-found
     ```
