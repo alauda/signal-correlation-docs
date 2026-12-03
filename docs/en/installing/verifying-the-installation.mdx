@@ -12,7 +12,7 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
 
 - The Signal Correlation instance is ready. See [Creating the Instance](./creating-the-instance.mdx).
 - `kubectl`, `curl`, and `jq` are installed on your workstation, and `kubectl` is connected to the `global` cluster.
-- An API token of a platform administrator. Create one in the web console from the user menu, under **Profile** > **API Tokens**.
+- An API token of a platform administrator. To create one, select **Profile** in the user menu of the web console, and click **Add API Token** on the **API Token** tab.
 
 **Procedure**
 
@@ -41,8 +41,6 @@ Alauda Hyperflux calls Signal Correlation through its MCP service. You can call 
       -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}' \
       | awk 'tolower($1)=="mcp-session-id:" {print $2}' | tr -d '\r')
     ```
-
-    The `-k` option skips the verification of the serving certificate, because the certificate is issued for the in-cluster service name, not for `localhost`.
 
 4. Complete the session setup:
 

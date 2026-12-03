@@ -33,13 +33,12 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
             global: # [!code callout]
               enabled: false
           tls:
-            insecureSkipVerify: true # [!code callout]
+            insecureSkipVerify: true
     ```
 
     <Callouts>
       1. The Jaeger query address of each cluster. Signal Correlation replaces `{cluster}` with the name of the cluster that is queried.
       2. Disables the `trace` domain for a cluster without multi-tenant tracing. Add one entry for each such cluster. See [Disabling a data source for a cluster](./per-cluster-configuration.mdx#disabling-a-cluster).
-      3. Connects over TLS without verifying the certificate of the Platform Access Address. To verify the certificate instead, see [Configuring TLS](./tls.mdx).
     </Callouts>
 
 3. Apply the configuration:

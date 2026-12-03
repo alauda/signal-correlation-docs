@@ -13,9 +13,12 @@ After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses
 
 ## Asking a question
 
-1. In the web console, open a page of the cluster that you want to ask about, for example the workload cluster where HotROD runs. The assistant queries the cluster of the current page.
-2. Open the AI assistant of Alauda Hyperflux.
-3. Describe the symptom, including the namespace or workload if you know it. You do not need to name the signal types or the tools.
+1. Open Alauda Hyperflux in one of the following ways:
+    - In the web console, open a page that is related to your question, for example the `hotrod-front` namespace on the workload cluster where HotROD runs, and click the **Alauda Hyperflux** icon at the lower right of the page. The assistant opens in a sidebar.
+    - Open the standalone page of Alauda Hyperflux at `<Platform Access Address>/console-smart-doc/home`. This page has no cluster of its own. If an answer lacks data of a workload cluster, ask the question again from a page of that cluster.
+
+    Signal Correlation usually queries the cluster of the current page.
+2. Describe the symptom. The assistant knows the namespace and the workload of the current page. Name them in the question only when you ask about another namespace or workload.
 
 ## Example questions
 
@@ -28,7 +31,7 @@ After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses
 
 For the HotROD example, the answers are expected to look as follows. The exact wording depends on the model.
 
-- **Slow call**: the assistant searches the spans of `hotrod-front` and `hotrod-back`, compares the client and server spans of each call, and reports that the `driver.DriverService/FindNearest` call to `driver` in `hotrod-back` takes most of the time. It can cite trace IDs and the retry errors in the `driver` logs.
+- **Slow call**: the assistant searches the spans of `hotrod-front` and `hotrod-back`, and compares the client and server spans of each call. It reports that the `GET /customer` call to `customer` in `hotrod-front` takes the longest because of its database query, and that the `driver.DriverService/FindNearest` call to `driver` is the slowest call to `hotrod-back`. It can cite trace IDs and the retry errors in the `driver` logs.
 - **Alert**: the assistant reports that `HotRODFrontendBusy` is firing for the `frontend` Deployment in `hotrod-front`, and lists the related Pod, metrics, logs, traces, and network flows.
 - **Network peers**: the assistant lists the Pods that `frontend` connects to, such as `customer`, `route`, `driver`, the cluster DNS, and the OpenTelemetry Collector, with their namespaces and ports.
 

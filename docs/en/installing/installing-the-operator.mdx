@@ -7,7 +7,7 @@ weight: 30
 The Alauda Container Platform Signal Correlation Operator deploys and manages the Signal Correlation service. Install it on the `global` cluster in the `signal-correlation-operator` namespace. The Operator supports only the all-namespaces installation mode.
 
 :::warning
-If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, the Operator Pod needs a toleration for it. Add the toleration when you create the subscription. A toleration that you add to an existing subscription is not applied to the running Operator: you must delete the subscription and create it again.
+If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, the Operator Pod needs a toleration for it. Add the toleration when you create the subscription. A toleration that you add to an existing subscription is not applied to the running Operator: you must delete the subscription and create it again.
 
 To add the toleration, install the Operator via the CLI.
 :::
@@ -17,7 +17,7 @@ To add the toleration, install the Operator via the CLI.
 **Prerequisites**
 
 - The prerequisites in [Prerequisites](./prerequisites.mdx) are met.
-- The nodes of the `global` cluster do not carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint.
+- At least one node of the `global` cluster does not carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint.
 
 **Procedure**
 
@@ -26,6 +26,7 @@ To add the toleration, install the Operator via the CLI.
 3. Search for **Alauda Container Platform Signal Correlation** and click it.
 4. Click **Install**.
 5. In the install dialog, keep the **stable** channel, select the version to install, keep **Recommended** as the **Installation Location**, which is the `signal-correlation-operator` namespace, and click **Install**.
+6. In the confirmation dialog, click **Confirm**.
 
 **Verification**
 
@@ -57,7 +58,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
 
     ```bash {name=install-operator:check-packagemanifest-versions-output}
     CHANNEL  NAME                                VERSION
-    stable   signal-correlation-operator.v1.0.0  1.0.0
+    stable   signal-correlation-operator.v1.0.0-r0  1.0.0-r0
     ```
 
 2. Confirm the catalog source:
@@ -96,7 +97,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
       name: signal-correlation-operator
       source: platform
       sourceNamespace: cpaas-system
-      startingCSV: signal-correlation-operator.v1.0.0 # [!code callout]
+      startingCSV: signal-correlation-operator.v1.0.0-r0 # [!code callout]
     ```
 
     <Callouts>
@@ -106,7 +107,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
     </Callouts>
 
     :::note
-    If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, add the following toleration to `spec` in the file. Otherwise, the Operator Pod stays `Pending`:
+    If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, add the following toleration to `spec` in the file. Otherwise, the Operator Pod stays `Pending`:
 
     ```yaml
     spec:
@@ -157,7 +158,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
 
     ```bash {name=install-operator:check-csv-output}
     NAME                                 DISPLAY                                        VERSION   REPLACES   PHASE
-    signal-correlation-operator.v1.0.0   Alauda Container Platform Signal Correlation   1.0.0                Succeeded
+    signal-correlation-operator.v1.0.0-r0   Alauda Container Platform Signal Correlation   1.0.0-r0             Succeeded
     ```
 
 ## Next steps

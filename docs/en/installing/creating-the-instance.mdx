@@ -54,14 +54,14 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     <Callouts>
       1. The name must be `signal-correlation`. The resource has no namespace.
       2. The address of the platform authentication service in the `global` cluster. Keep the default value. Each request is authenticated with the token of the user who sends it.
-      3. The cluster that is queried when a request does not name a cluster. Alauda Hyperflux always names the cluster of the current page.
+      3. The cluster that is queried when a request does not name a cluster.
       4. One entry per domain. The addresses are the platform API addresses in the `global` cluster. Keep the default values. A domain without an entry is disabled.
       5. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the MCP server configuration for Alauda Hyperflux.
       6. The Operator generates a ConfigMap with this name in the `cpaas-system` namespace, which contains the skill for Alauda Hyperflux. It must differ from `mcpConfigMap`.
     </Callouts>
 
     :::note
-    If the nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example on a single-node `global` cluster, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
+    If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
 
     ```yaml
     spec:
@@ -96,8 +96,8 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     **Example output**
 
     ```bash {name=create-instance:get-instance-output}
-    NAME                 READY   VERSION   AGE
-    signal-correlation   True    0.13.8    2m
+    NAME                 READY   VERSION     AGE
+    signal-correlation   True    0.13.8-r0   2m
     ```
 
     `VERSION` shows the version of the Signal Correlation service.
@@ -132,7 +132,7 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
 When a condition is `False`, its reason and message explain the cause. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
 :::note
-Change the configuration only through the `SignalCorrelation` resource. The Operator overwrites manual changes to the resources that it generates.
+Change the configuration only through the `SignalCorrelation` resource. The Operator restores the fields that it manages in the resources that it generates, so manual changes to these fields are lost.
 :::
 
 ## Next steps
