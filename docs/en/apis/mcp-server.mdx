@@ -1,0 +1,108 @@
+---
+weight: 50
+---
+
+# MCP Server
+
+Signal Correlation provides its tools through a Model Context Protocol (MCP) server on the `global` cluster. Alauda Hyperflux calls the tools through this server. See [Integrating with Alauda Hyperflux](../using/integrating-with-hyperflux.mdx).
+
+## Endpoint
+
+| Item | Value |
+| --- | --- |
+| Address | `https://signal-correlation.signal-correlation-system.svc:8443/mcp` |
+| Transport | Streamable HTTP. Requests use JSON-RPC 2.0, and responses are server-sent events. |
+| Certificate | Issued by the `cpaas-ca` ClusterIssuer by default. See [Configuring TLS](../configuring/tls.mdx). |
+
+## Request headers
+
+| Header | Description |
+| --- | --- |
+| `Authorization` | `Bearer <token>`, where the token belongs to a platform administrator. Required for tool calls. |
+| `X-Cluster-Name` | The cluster to query. If the header is missing, Signal Correlation queries the cluster in `spec.clusters.defaultCluster`. See [Limiting the clusters that can be queried](../configuring/per-cluster-configuration.mdx). |
+| `Mcp-Session-Id` | The session ID that the `initialize` request returns. Required for all later requests of the session. |
+
+All queries of a request go to the cluster in `X-Cluster-Name`. Objects of other clusters are not returned.
+
+## Sessions
+
+A client starts a session with an `initialize` request, and then sends a `notifications/initialized` notification. A session that is idle for longer than `spec.session.mcpTimeout`, one hour by default, is closed. A request with a closed or unknown session ID returns HTTP `404` with `session not found`. The client must then send `initialize` again.
+
+## Authentication and errors
+
+The `initialize` and `tools/list` requests are not authenticated. Each `tools/call` request is authenticated with its own token and cluster.
+
+A failed tool call returns HTTP `200` with a tool result that has `isError: true`. The text of the result contains the cause:
+
+| Cause | Text of the result |
+| --- | --- |
+| The token is missing or invalid. | `401 Unauthorized` |
+| The user is not a platform administrator. | `403 Forbidden: {"error":"korrel8r is only available to platform administrators"}` |
+| No cluster is named and `spec.clusters.defaultCluster` is empty, the cluster name is invalid, or the cluster cannot be queried. | `400 Bad Request`, for example `{"error":"cluster \"c3\" is not allowed"}` |
+| The query uses a domain that is not available on the cluster. | `domain "trace" is not available on cluster "global": ...`, followed by the domains that are available |
+
+Signal Correlation reports an unavailable domain as an error instead of an empty result, so that the client does not conclude that there is no problem. To add a domain to a cluster, see [Per-Cluster Configuration](../configuring/per-cluster-configuration.mdx).
+
+## Tools \{#tools}
+
+All tools are read-only:
+
+| Tool | Parameters | Returns | Purpose |
+| --- | --- | --- | --- |
+| `list_domains` | None | `domains` | Lists the domains that are available on the cluster. |
+| `list_domain_classes` | `domain` | `classes` | Lists the classes of a domain. |
+| `help` | `domain` | `documentation` | Returns the query syntax and examples of a domain. |
+| `create_neighbors_graph` | `start`, `depth` | A correlation graph | Follows every rule outward from the start objects for `depth` steps. |
+| `create_goals_graph` | `start`, `goals` | A correlation graph | Finds the objects of the goal classes that are related to the start objects. |
+| `get_objects` | `query`, and optionally `constraint` | `objects` | Runs one query and returns the full objects, for example to check the objects in a graph. |
+
+Alauda Hyperflux adds the server name as a prefix to each tool. For example, `get_objects` appears as `signal-correlation__get_objects`.
+
+For the terms, see [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
+
+### Parameters
+
+| Parameter | Description |
+| --- | --- |
+| `domain` | A domain name, such as `trace`. |
+| `query` | A query in the format `domain:class:selector`. |
+| `start` | The start objects as `queries`, and an optional `constraint`. |
+| `goals` | A list of classes, such as `["log:application", "trace:span"]`. |
+| `depth` | The number of steps to follow from the start objects. |
+| `constraint` | Limits of the search. See [Constraints](#constraints). |
+
+An example of `start`:
+
+```json
+{
+  "queries": ["k8s:Deployment.v1.apps:{\"namespace\":\"hotrod-front\",\"name\":\"frontend\"}"],
+  "constraint": {"start": "2026-12-03T00:00:00Z", "end": "2026-12-03T01:00:00Z"}
+}
+```
+
+### Constraints \{#constraints}
+
+All fields are optional:
+
+| Field | Default | Description |
+| --- | --- | --- |
+| `start`, `end` | The last hour | The time range in RFC 3339 format. |
+| `limit` | No limit | The maximum number of objects that each query returns. |
+| `queryLimit` | `10` | The maximum number of queries for each class during correlation. |
+| `totalLimit` | No limit | The maximum number of objects in the graph. |
+| `totalQueryLimit` | No limit | The maximum number of queries during correlation. |
+
+### Correlation graphs
+
+A correlation graph contains the following fields. Empty fields are omitted.
+
+| Field | Description |
+| --- | --- |
+| `nodes` | The classes that were found, with the number of objects and the queries that return them. |
+| `edges` | The connections between classes, each with its start class, goal class, and the rules that were followed. |
+| `errors` | The domains whose queries failed. Their objects are missing from the graph, but data may still exist in their backends. |
+| `truncation` | Present when the search stopped at a total limit, with the limit that was reached. |
+
+## Calling the tools with curl
+
+To call the tools with `curl`, see [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp).
