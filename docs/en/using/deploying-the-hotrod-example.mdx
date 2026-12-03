@@ -21,23 +21,20 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 - The workload cluster can pull the images `jaegertracing/example-hotrod:2.23.0` and `curlimages/curl:8.16.0`. In an offline environment, synchronize the two images to a registry that the cluster can reach, and set `HOTROD_IMAGE` and `CURL_IMAGE` to the synchronized images in the next step.
 - GNU `envsubst` is installed on your workstation.
 
-## Deploying HotROD
+## Creating the project \{#creating-the-project}
+
+Create a project that includes the workload cluster, so that you can select the project and the HotROD namespaces in the web console. Run the commands in this section with `kubectl` connected to the `global` cluster.
 
 **Procedure**
 
-1. Set the variables:
+1. Set the workload cluster and the project:
 
     ```bash
     export CLUSTER="<workload cluster name>"
     export PROJECT="hotrod"
-    export HOTROD_IMAGE="jaegertracing/example-hotrod:2.23.0"
-    export CURL_IMAGE="curlimages/curl:8.16.0"
-    export OTLP_ENDPOINT="http://otel-collector.jaeger-system.svc.cluster.local:4318"
     ```
 
-    `OTLP_ENDPOINT` is the OTLP HTTP endpoint of the platform OpenTelemetry Collector of distributed tracing. The example is the address of the default deployment.
-
-2. On the `global` cluster, create a project that includes the workload cluster, so that you can select the project and the HotROD namespaces in the web console:
+2. Create the project:
 
     ```bash {name=hotrod:create-project}
     kubectl get projects.auth.alauda.io "${PROJECT}" || kubectl create -f - <<EOF
@@ -53,7 +50,26 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
 
     If the project already exists, the command does not change it. Make sure that the project includes the workload cluster.
 
-3. On the workload cluster, create the namespaces in the project:
+## Deploying HotROD
+
+Run the commands in this section and in [Creating an alert](#creating-an-alert) with `kubectl` connected to the workload cluster.
+
+**Procedure**
+
+1. Set the variables:
+
+    ```bash
+    export CLUSTER="<workload cluster name>"
+    export PROJECT="hotrod"
+    export HOTROD_IMAGE="jaegertracing/example-hotrod:2.23.0"
+    export CURL_IMAGE="curlimages/curl:8.16.0"
+    export OTLP_ENDPOINT="http://otel-collector.jaeger-system.svc.cluster.local:4318"
+    ```
+
+    - Set `CLUSTER` and `PROJECT` to the values of [Creating the project](#creating-the-project).
+    - `OTLP_ENDPOINT` is the OTLP HTTP endpoint of the platform OpenTelemetry Collector of distributed tracing. The example is the address of the default deployment.
+
+2. Create the namespaces in the project:
 
     ```bash {name=hotrod:create-namespace-front}
     kubectl get namespace hotrod-front || kubectl create namespace hotrod-front
@@ -65,7 +81,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
     kubectl label namespace hotrod-back cpaas.io/project="${PROJECT}" --overwrite
     ```
 
-4. Create a file named `hotrod-front.yaml` with the following content:
+3. Create a file named `hotrod-front.yaml` with the following content:
 
     ```yaml title="hotrod-front.yaml" {name=hotrod:hotrod-front-yaml}
     apiVersion: apps/v1
@@ -220,7 +236,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
                 memory: 64Mi
     ```
 
-5. Create a file named `hotrod-back.yaml` with the following content:
+4. Create a file named `hotrod-back.yaml` with the following content:
 
     ```yaml title="hotrod-back.yaml" {name=hotrod:hotrod-back-yaml}
     apiVersion: apps/v1
@@ -332,7 +348,7 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
         port: 8082
     ```
 
-6. Deploy HotROD:
+5. Deploy HotROD:
 
     ```bash {name=hotrod:apply-hotrod-front}
     envsubst '${HOTROD_IMAGE} ${CURL_IMAGE} ${OTLP_ENDPOINT}' < hotrod-front.yaml | kubectl apply -f -
@@ -365,17 +381,17 @@ HotROD is a small ride-sharing demo application from the Jaeger project. It prod
     **Example output**
 
     ```bash {name=hotrod:check-loadgen-logs-output}
-    ok customer=123
+    fail customer=123
     ok customer=392
     ok customer=731
     ok customer=567
     ```
 
-    The responses for customer `567` occasionally fail, which is part of the demo.
+    A request occasionally fails at random, as `fail customer=123` shows. `loadgen` keeps sending requests.
 
 3. Open the Jaeger UI of the workload cluster at `<Platform Access Address>/clusters/<cluster>/jaeger`, and select a service such as `frontend.hotrod-front`. Traces of HotROD appear within a minute.
 
-## Creating an alert
+## Creating an alert \{#creating-an-alert}
 
 The following alert rule fires as long as `frontend` uses CPU, so that you have an active alert to ask about.
 
@@ -391,6 +407,14 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
       namespace: hotrod-front
       labels:
         prometheus: kube-prometheus # [!code callout]
+        alert.cpaas.io/cluster: ${CLUSTER} # [!code callout]
+        alert.cpaas.io/project: ${PROJECT}
+        alert.cpaas.io/kind: Deployment
+        alert.cpaas.io/namespace: hotrod-front
+        alert.cpaas.io/name: frontend
+        alert.cpaas.io/options: Single
+        alert.cpaas.io/owner: System
+        cpaas.io/source: Business
     spec:
       groups:
       - name: hotrod
@@ -404,9 +428,6 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
             alert_involved_object_kind: Deployment
             alert_involved_object_name: frontend
             alert_involved_object_namespace: hotrod-front
-            alert_involved_object_options: Single
-            alert_name: HotRODFrontendBusy
-            alert_namespace: hotrod-front
             alert_resource: hotrod-frontend-cpu
             severity: Low
           annotations:
@@ -415,18 +436,19 @@ The following alert rule fires as long as `frontend` uses CPU, so that you have 
 
     <Callouts>
       1. The label that the platform monitoring uses to select alert rules. The rule works with both Prometheus and VictoriaMetrics.
-      2. The platform alert labels. `alert_involved_object_*` relates the alert to the `frontend` Deployment, and `alert_resource` names the alert rule.
+      2. The labels that attach the rule to the `frontend` Deployment, so that the rule appears on the **Alerts** tab of the Deployment in the web console.
+      3. The platform alert labels. `alert_cluster` must be the name of the workload cluster. `alert_involved_object_*` relates the alert to the `frontend` Deployment, and `alert_resource` names the alert rule.
     </Callouts>
 
 2. Create the alert rule:
 
     ```bash {name=hotrod:apply-hotrod-alert}
-    envsubst '${CLUSTER}' < hotrod-alert.yaml | kubectl apply -f -
+    envsubst '${CLUSTER} ${PROJECT}' < hotrod-alert.yaml | kubectl apply -f -
     ```
 
 **Verification**
 
-The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. To see the alert in the web console, select the project in **Alauda Container Platform**, and open the `hotrod-front` namespace. The **Alerts** card on the **Overview** page counts the alert. Click the icon next to **Alerts** to list it as `hotrod-frontend-cpu`.
+The alert `HotRODFrontendBusy` fires as soon as the monitoring has collected two CPU samples of `frontend`, within about three minutes after the HotROD Pods start. To see the alert in the web console, select the project in **Alauda Container Platform**, open the `hotrod-front` namespace, and open the **Alerts** tab of the `frontend` Deployment. The rule `hotrod-frontend-cpu` shows the status **Firing**. The **Alerts** card on the **Overview** page of the namespace also counts the alert.
 
 ## Next steps
 
@@ -434,13 +456,13 @@ Ask the AI assistant about HotROD. See [Using Signal Correlation in the AI Assis
 
 ## Cleanup \{#cleanup}
 
-1. Delete the alert rule:
+1. On the workload cluster, delete the alert rule:
 
     ```bash {name=hotrod:delete-hotrod-alert}
     kubectl -n hotrod-front delete prometheusrule hotrod-frontend-cpu --ignore-not-found
     ```
 
-2. Delete the namespaces:
+2. On the workload cluster, delete the namespaces:
 
     ```bash {name=hotrod:delete-namespaces}
     kubectl delete namespace hotrod-front hotrod-back --ignore-not-found
