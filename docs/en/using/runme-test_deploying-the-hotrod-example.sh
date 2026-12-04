@@ -53,8 +53,8 @@ test_deploying_the_hotrod_example() {
     log_info "验证 2: loadgen 得到响应"
     runme print hotrod:check-loadgen-logs-output >/dev/null
     # 失败是随机的，示例输出不能逐行比对；只要求最近的请求里有成功的
-    local i
-    for i in $(seq 1 12); do
+    local _
+    for _ in $(seq 1 12); do
         output=$(runme run hotrod:check-loadgen-logs 2>&1)
         __cmp_contains "$output" "ok customer=" && break
         sleep 5
@@ -89,10 +89,21 @@ test_deploying_the_hotrod_example() {
     return 0
 }
 
-# 网络可观测被跳过（工作集群没有 netflow）时只记日志
+# 只有工作集群确实没部署网络可观测时才跳过网络流验证；MCP 调用失败、
+# 或已部署网络可观测却没有 netflow domain，都判失败
 _sc_hotrod_netflow() {
-    if ! sc_assert_domains "$CLUSTER" netflow 2>/dev/null; then
-        log_warn "[附加验证] ${CLUSTER} 没有 netflow，跳过网络流验证"
+    local state out
+    state=$(sc_domain_state "$CLUSTER" netflow) || return 1
+    if [ "$state" = absent ]; then
+        if out=$(kubectl --context "$CLUSTER" get flowcollector cluster 2>&1); then
+            log_error "[附加验证] ${CLUSTER} 已部署网络可观测，但 Signal Correlation 没有 netflow domain"
+            return 1
+        fi
+        case "$out" in
+            *NotFound*|*"the server doesn't have a resource type"*) ;;
+            *) log_error "[附加验证] 查询 ${CLUSTER} 的 FlowCollector 失败: ${out}"; return 1 ;;
+        esac
+        log_warn "[附加验证] ${CLUSTER} 未部署网络可观测，跳过网络流验证"
         return 0
     fi
     sc_wait_query "$CLUSTER" 'netflow:network:{SrcK8S_Namespace="hotrod-front"}' 300
