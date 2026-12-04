@@ -1,5 +1,12 @@
 ---
 weight: 50
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # MCP Server
@@ -52,7 +59,7 @@ All tools are read-only:
 | `list_domains` | None | `domains` | Lists the domains that are available on the cluster. |
 | `list_domain_classes` | `domain` | `classes` | Lists the classes of a domain. |
 | `help` | `domain` | `documentation` | Returns the query syntax and examples of a domain. |
-| `create_neighbors_graph` | `start`, `depth` | A correlation graph | Follows every rule outward from the start objects for `depth` steps. |
+| `create_neighbors_graph` | `start`, `depth` | A correlation graph | Applies every rule outward from the start objects, for `depth` steps. |
 | `create_goals_graph` | `start`, `goals` | A correlation graph | Finds the objects of the goal classes that are related to the start objects. |
 | `get_objects` | `query`, and optionally `constraint` | `objects` | Runs one query and returns the full objects, for example to check the objects in a graph. |
 
@@ -68,7 +75,7 @@ For the terms, see [Understanding Signal Correlation](../about/about/understandi
 | `query` | A query in the format `domain:class:selector`. |
 | `start` | The start objects as `queries`, and an optional `constraint`. |
 | `goals` | A list of classes, such as `["log:application", "trace:span"]`. |
-| `depth` | The number of steps to follow from the start objects. |
+| `depth` | The number of steps to apply rules from the start objects. |
 | `constraint` | Limits of the search. See [Constraints](#constraints). |
 
 An example of `start`:
@@ -99,7 +106,7 @@ A correlation graph contains the following fields. Empty fields are omitted.
 | Field | Description |
 | --- | --- |
 | `nodes` | The classes that were found, with the number of objects and the queries that return them. |
-| `edges` | The connections between classes, each with its start class, goal class, and the rules that were followed. |
+| `edges` | The connections between classes, each with its start class, goal class, and the rules that were applied. |
 | `errors` | The domains whose queries failed. Their objects are missing from the graph, but data may still exist in their backends. |
 | `truncation` | Present when the search stopped at a total limit, with the limit that was reached. |
 
