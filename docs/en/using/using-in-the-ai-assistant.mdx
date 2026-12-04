@@ -1,10 +1,17 @@
 ---
 weight: 50
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Using Signal Correlation in the AI Assistant
 
-After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses it when a question involves related signals, such as the call chain of a slow request, the workload that an alert is about, or the network peers of a Pod. You do not call the tools yourself. The examples on this page use the HotROD application from [Deploying the HotROD Example](./deploying-the-hotrod-example.mdx).
+After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses it when a question involves related signals, such as the call chain of a slow request, the workload that an alert is about, or the network peers of a Pod. You do not call the tools yourself. The examples on this page use HotROD from [Deploying the HotROD Example](./deploying-the-hotrod-example.mdx).
 
 **Prerequisites**
 
@@ -15,7 +22,7 @@ After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses
 
 1. Open Alauda Hyperflux in one of the following ways:
     - In the web console, open a page that is related to your question, for example the `hotrod-front` namespace on the workload cluster where HotROD runs, and click the **Alauda Hyperflux** icon at the lower right of the page. The assistant opens in a sidebar.
-    - Open the standalone page of Alauda Hyperflux at `<Platform Access Address>/console-smart-doc/home`. This page has no cluster of its own. If an answer lacks data of a workload cluster, ask the question again from a page of that cluster.
+    - Open the standalone page of Alauda Hyperflux at `<Platform Access Address>/console-smart-doc/home`. This page is not associated with any cluster. If an answer lacks data of a workload cluster, ask the question again from a page of that cluster.
 
     Signal Correlation usually queries the cluster of the current page.
 2. Describe the symptom. The assistant knows the namespace and the workload of the current page. Name them in the question only when you ask about another namespace or workload.
@@ -24,20 +31,20 @@ After you register Signal Correlation in Alauda Hyperflux, the AI assistant uses
 
 | Question | Domains that the assistant is expected to use |
 | --- | --- |
-| Requests to the HotROD application are sometimes slow. The frontend runs in namespace `hotrod-front` and calls services in `hotrod-back`. Which call is slow? | `k8s`, `trace` |
+| Requests to HotROD are sometimes slow. The frontend runs in namespace `hotrod-front` and calls services in `hotrod-back`. Which call is slow? | `k8s`, `trace` |
 | The alert `HotRODFrontendBusy` is firing. What does it point to, and what other data is related to it? | `alert`, `k8s`, `metric`, `log`, `trace`, `netflow` |
 | Which Pods does the frontend Pod in namespace `hotrod-front` talk to over the network? | `k8s`, `netflow` |
 
 For the HotROD example, the answers are expected to look as follows. The exact wording depends on the model.
 
-- **Slow call**: the assistant searches the spans of `hotrod-front` and `hotrod-back`, and compares the client and server spans of each call. It reports that the `GET /customer` call to `customer` in `hotrod-front` takes the longest because of its database query, and that the `driver.DriverService/FindNearest` call to `driver` is the slowest call to `hotrod-back`. It can cite trace IDs and the retry errors in the `driver` logs.
+- **Slow call**: the assistant searches the spans of `hotrod-front` and `hotrod-back`, and compares the client and server spans of each call. It reports that the call to `GET /customer` of `customer` in `hotrod-front` takes the longest because of its database query, and that the `driver.DriverService/FindNearest` call to `driver` is the slowest call to `hotrod-back`. It can cite trace IDs and the retry errors in the `driver` logs.
 - **Alert**: the assistant reports that `HotRODFrontendBusy` is firing for the `frontend` Deployment in `hotrod-front`, and lists the related Pod, metrics, logs, traces, and network flows.
 - **Network peers**: the assistant lists the Pods that `frontend` connects to, such as `customer`, `route`, `driver`, the cluster DNS, and the OpenTelemetry Collector, with their namespaces and ports.
 
 ## Reading the answer
 
 - When the assistant uses Signal Correlation, its tool calls start with `signal-correlation__`, for example `signal-correlation__create_goals_graph`. For what each tool does, see [Tools](../apis/mcp-server.mdx#tools).
-- A correlation graph is a map of the data that is related to an object, not a proof of cause. Check the objects that the assistant cites before you act on its conclusion. See [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
+- A correlation graph shows the data that is related to an object. It does not prove a cause. Check the objects that the assistant cites before you act on its conclusion. See [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
 - Logs, metrics, traces, and network flows cover the last hour by default. Alerts and Kubernetes objects show their current state. To ask about an earlier time, state the time range in the question.
 
 ## When a data source is not available

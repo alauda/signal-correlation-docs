@@ -1,5 +1,12 @@
 ---
 weight: 70
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Limitations
@@ -22,13 +29,13 @@ Signal Correlation caches the result of the platform administrator check. Revoki
 
 ## Logs \{#logs}
 
-The `log` domain returns the application logs of containers. Filtering by keywords in the log content is not supported.
+The `log` domain returns workload logs. Filtering by keywords in the log content is not supported.
 
 ## Traces \{#traces}
 
 The `trace` domain requires Distributed Tracing in multi-tenant mode. For clusters without it, disable the `trace` domain. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
 
-The `trace` domain supports a subset of TraceQL: conditions joined with `&&`, each of which is an attribute equal to a value, `status`, `kind`, or a comparison of `duration`. Other expressions are rejected.
+The `trace` domain supports a subset of TraceQL: conditions joined with `&&`. Each condition checks that an attribute, `status`, or `kind` equals a value, or compares `duration` with a value. Other expressions are rejected.
 
 ## Network flows \{#network-flows}
 

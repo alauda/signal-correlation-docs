@@ -1,5 +1,12 @@
 ---
 weight: 10
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Troubleshooting Signal Correlation
@@ -13,7 +20,7 @@ kubectl get signalcorrelation signal-correlation \
   -o jsonpath='{range .status.conditions[*]}{.type}={.status} {.reason}: {.message}{"\n"}{end}'
 ```
 
-| Condition | Reason | Cause | Solution |
+| Condition | `reason` | Cause | Solution |
 | --- | --- | --- | --- |
 | `Valid` | `InvalidSpec` | The configuration is invalid, for example `goMemLimit` exceeds the memory limit. The message names the field. | Correct the field. |
 | `Valid` | `SecretNotFound` | A Secret that the configuration references, such as the ClickHouse credentials Secret, a CA Secret, or the serving certificate Secret, does not exist in the `signal-correlation-system` namespace. The message names the field. | Create the Secret, or correct its name. |
@@ -23,7 +30,7 @@ kubectl get signalcorrelation signal-correlation \
 | `Ready` | `RolloutFailed` | The new Pod did not become ready within the deadline of the Deployment, for example because of a crash or an image pull failure. The old Pod may still serve requests. | Run `kubectl -n signal-correlation-system describe deployment/signal-correlation`, and check the events and logs of the new Pod. |
 | `ServingCertificate` | `Issuing` | The certificate is being issued, or issuing failed. The message contains the status of the cert-manager `Certificate`. | Check the issuer. By default, it is the `cpaas-ca` ClusterIssuer. |
 | `ServingCertificate` | `CertManagerNotFound` | cert-manager is not installed, and `spec.serving.tls.secretName` is not set. | Install cert-manager, or provide a certificate with `secretName`. See [Configuring TLS](../configuring/tls.mdx). |
-| `HyperfluxConfigMap`, `HyperfluxSkill` | `Conflict` | A ConfigMap with the configured name already exists in the `cpaas-system` namespace and is not managed by this resource. The Operator does not overwrite it. | Delete the existing ConfigMap, or choose another name in `spec.hyperflux`. |
+| `HyperfluxConfigMap`, `HyperfluxSkill` | `Conflict` | A ConfigMap with the name set in `spec.hyperflux` already exists in the `cpaas-system` namespace and is not managed by this resource. The Operator does not overwrite it. | Delete the existing ConfigMap, or choose another name in `spec.hyperflux`. |
 | `HyperfluxConfigMap`, `HyperfluxSkill` | `NamespaceNotFound` | The `cpaas-system` namespace does not exist. | Check the installation of the platform. |
 
 ## Common problems
@@ -39,7 +46,7 @@ kubectl get signalcorrelation signal-correlation \
 - For the Signal Correlation Pod, add the toleration to `spec.deployment.tolerations`. See [Resources and Scheduling](../configuring/resources-and-scheduling.mdx).
 - For the Operator Pod, delete the subscription and create it again with the toleration. See [Installing via the CLI](../installing/installing-the-operator.mdx#installing-via-the-cli).
 
-### The assistant does not use Signal Correlation
+### The AI assistant does not use Signal Correlation
 
 **Symptom**: The answers of the AI assistant contain no `signal-correlation__` tool calls.
 
@@ -49,7 +56,7 @@ kubectl get signalcorrelation signal-correlation \
 
 ### The tools are not loaded
 
-**Symptom**: The startup logs of Alauda Hyperflux do not contain `Extra MCP signal-correlation loaded 6 tools`, or every question fails.
+**Symptom**: The startup logs of Alauda Hyperflux do not contain `Extra MCP signal-correlation loaded 6 tools`, or every question to the AI assistant fails.
 
 **Cause**: The MCP server ConfigMap is not registered, or the Signal Correlation service is not ready.
 
@@ -87,7 +94,7 @@ kubectl get signalcorrelation signal-correlation \
 
 **Solution**: Add the key. See [Credentials](../configuring/integrating-network-observability.mdx#credentials).
 
-### Network flows are denied through the service proxy
+### Access to network flows through the service proxy is denied
 
 **Symptom**: Queries of the `netflow` domain fail with `the current user is not allowed to access the ClickHouse service of this cluster through the service proxy`.
 
