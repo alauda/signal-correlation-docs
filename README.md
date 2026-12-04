@@ -19,6 +19,10 @@ $ yarn install
 - `yarn build`: Build production environment code, static files will be generated in the `dist` directory after build completion
 - `yarn serve`: Preview the built static files locally
 
+## TODO
+
+- Deploy Alauda Hyperflux in the automated tests, and add runme tests for `docs/en/using/integrating-with-hyperflux.mdx` and `docs/en/using/using-in-the-ai-assistant.mdx`. The automated tests in [docs-runme-tests](https://code.alauda.io/service-mesh/docs-runme-tests) do not cover them yet.
+
 ## Documentation Updates
 
 When a new version of the Signal Correlation Operator is released, compare the following content with the [signal-correlation-operator](https://github.com/alauda/signal-correlation-operator) repository and update it:
