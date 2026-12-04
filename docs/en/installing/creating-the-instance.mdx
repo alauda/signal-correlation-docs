@@ -1,5 +1,12 @@
 ---
 weight: 50
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Creating the Signal Correlation Instance
@@ -13,7 +20,7 @@ The Operator deploys Signal Correlation from a `SignalCorrelation` resource. The
 
 ## Minimal configuration \{#minimal-cr}
 
-The following configuration enables the `k8s`, `metric`, `alert`, and `log` domains, which use services that the platform provides, and generates the configuration for Alauda Hyperflux. You add the `trace` and `netflow` domains later.
+The following configuration enables the `k8s`, `metric`, `alert`, and `log` domains, which use services that the platform provides. With this configuration, the Operator also generates the configuration for Alauda Hyperflux. You add the `trace` and `netflow` domains later.
 
 **Procedure**
 
@@ -61,7 +68,7 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     </Callouts>
 
     :::note
-    If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
+    If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control plane nodes, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
 
     ```yaml {name=create-instance:tolerations-yaml}
     spec:
@@ -123,13 +130,13 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
 
 | Condition | Meaning |
 | --- | --- |
-| `Valid` | The configuration is valid and the referenced Secrets exist. When it is `False`, the Operator does not change the running service. |
+| `Valid` | The configuration is valid and each referenced Secret exists. When it is `False`, the Operator does not change the running service. |
 | `ServingCertificate` | The serving certificate is ready: issued by cert-manager (reason `Issued`), or provided in `spec.serving.tls.secretName` (reason `SecretProvided`). The service is not deployed until the certificate is ready. |
 | `Ready` | The Signal Correlation Deployment is available (reason `Available`), or `spec.deployment.replicas` is `0` (reason `ScaledToZero`). |
 | `HyperfluxConfigMap` | The MCP server ConfigMap for Alauda Hyperflux is generated. Present only when `spec.hyperflux.mcpConfigMap` is set. |
 | `HyperfluxSkill` | The skill ConfigMap for Alauda Hyperflux is generated. Present only when `spec.hyperflux.skillConfigMap` is set. |
 
-When a condition is `False`, its reason and message explain the cause. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
+When a condition is `False`, its `reason` and `message` fields explain the cause. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
 :::note
 Change the configuration only through the `SignalCorrelation` resource. The Operator restores the fields that it manages in the resources that it generates, so manual changes to these fields are lost.
@@ -138,7 +145,7 @@ Change the configuration only through the `SignalCorrelation` resource. The Oper
 ## Next steps
 
 - [Verify the installation](./verifying-the-installation.mdx).
-- Add traces: [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
-- Add network flows: [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
+- Add the `trace` domain: [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx).
+- Add the `netflow` domain: [Integrating Network Observability](../configuring/integrating-network-observability.mdx).
 - Use Signal Correlation from the AI assistant: [Integrating with Alauda Hyperflux](../using/integrating-with-hyperflux.mdx).
 - Review the certificate settings: [Configuring TLS](../configuring/tls.mdx).

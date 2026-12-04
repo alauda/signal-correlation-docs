@@ -1,13 +1,20 @@
 ---
 weight: 30
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Installing the Operator
 
-The Alauda Container Platform Signal Correlation Operator deploys and manages the Signal Correlation service. Install it on the `global` cluster in the `signal-correlation-operator` namespace. The Operator supports only the all-namespaces installation mode.
+The Alauda Container Platform Signal Correlation Operator deploys and manages the Signal Correlation service. Install it on the `global` cluster in the `signal-correlation-operator` namespace. The Operator supports only the `AllNamespaces` install mode.
 
 :::warning
-If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, the Operator Pod needs a toleration for it. Add the toleration when you create the subscription. A toleration that you add to an existing subscription is not applied to the running Operator: you must delete the subscription and create it again.
+If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control plane nodes, the Operator Pod needs a toleration for it. Add the toleration when you create the subscription. A toleration that you add to an existing subscription is not applied to the running Operator: you must delete the subscription and create it again.
 
 To add the toleration, install the Operator via the CLI.
 :::
@@ -25,7 +32,7 @@ To add the toleration, install the Operator via the CLI.
 2. Select the `global` cluster in the top navigation bar, and then select **Marketplace** > **OperatorHub**.
 3. Search for **Alauda Container Platform Signal Correlation** and click it.
 4. Click **Install**.
-5. In the install dialog, keep the **stable** channel, select the version to install, keep **Recommended** as the **Installation Location**, which is the `signal-correlation-operator` namespace, and click **Install**.
+5. In the install dialog, keep `stable` as the **Channel**, select the **Version** to install, keep **Recommended** as the **Installation Location**, which is the `signal-correlation-operator` namespace, and click **Install**.
 6. In the confirmation dialog, click **Confirm**.
 
 **Verification**
@@ -61,7 +68,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
     stable   signal-correlation-operator.v1.0.0-r0  1.0.0-r0
     ```
 
-2. Confirm the catalog source:
+2. Confirm the `CatalogSource`:
 
     ```bash {name=install-operator:confirm-catalogsource}
     kubectl get packagemanifest signal-correlation-operator -o jsonpath='{.status.catalogSource}'
@@ -125,13 +132,13 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
     kubectl apply -f subscription.yaml
     ```
 
-6. Wait for the install plan to be created:
+6. Wait for the `InstallPlan` to be created:
 
     ```bash {name=install-operator:wait-installplan-pending}
     kubectl -n signal-correlation-operator wait --for=condition=InstallPlanPending subscription signal-correlation-operator --timeout=5m
     ```
 
-7. Approve the install plan:
+7. Approve the `InstallPlan`:
 
     ```bash {name=install-operator:approve-installplan}
     PLAN="$(kubectl -n signal-correlation-operator get subscription signal-correlation-operator -o jsonpath='{.status.installPlanRef.name}')"

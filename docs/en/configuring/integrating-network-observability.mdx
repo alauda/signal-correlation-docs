@@ -1,5 +1,12 @@
 ---
 weight: 30
+i18n:
+  additionalPrompts: |
+    Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, product names that start with Alauda.
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload logs → 应用日志; credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; trace/traces → 追踪; distributed tracing → 分布式追踪; multi-tenant tracing → 多租户追踪; network observability → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
+    The word "application" is generic: translate it as 应用, never 原生应用.
+    Address the reader as 您.
 ---
 
 # Integrating Network Observability
@@ -44,7 +51,7 @@ For each cluster, Signal Correlation reads the password of the ClickHouse that t
       kubectl -n signal-correlation-system create secret generic signal-correlation-netflow
     ```
 
-3. Add or update the key of the cluster. The keys of other clusters are kept:
+3. Add or update the `${CLUSTER}.ck-auth` key. The keys of other clusters are kept:
 
     ```bash {name=config-netflow:set-credentials-key}
     kubectl -n signal-correlation-system patch secret signal-correlation-netflow --type merge \
@@ -57,7 +64,7 @@ For each cluster, Signal Correlation reads the password of the ClickHouse that t
 
 **Procedure**
 
-1. Set the ClickHouse that Signal Correlation uses by default on each cluster, and the name of a workload cluster with Network Observability:
+1. Set the ClickHouse settings that Signal Correlation uses for all clusters by default, and the name of a workload cluster with Network Observability:
 
     ```bash
     export DEFAULT_CK_USER="<ClickHouse user>"
