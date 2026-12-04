@@ -101,7 +101,7 @@ Instead of the form, you can register both ConfigMaps in the `ModuleInfo` resour
     for i in $(seq 1 120); do
       MOUNTED=$(kubectl -n cpaas-system get deployment smart-doc \
         -o jsonpath='{range .spec.template.spec.volumes[*]}{.configMap.name}{"\n"}{end}')
-      MISSING=$(printf 'signal-correlation-mcp\nsignal-correlation-skill\n' | grep -vxF "${MOUNTED}")
+      MISSING=$(printf 'signal-correlation-mcp\nsignal-correlation-skill\n' | grep -vxF "${MOUNTED}" || true)
       [ -z "${MISSING}" ] && break
       sleep 5
     done
