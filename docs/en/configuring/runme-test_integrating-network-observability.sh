@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Signal Correlation 集成网络可观测文档测试
 # 前置：工作集群上的网络可观测（已部署则复用，否则按网络可观测文档默认配置部署）
+# cleanup 只卸载本次测试部署的网络可观测；编排脚本用 --no-cleanup 保留到收尾再 --cleanup-only
 
 set -e
 
@@ -81,4 +82,9 @@ test_integrating_network_observability() {
     log_success "Signal Correlation 集成网络可观测测试完成，所有验证通过！"
     log_success "=========================================="
     return 0
+}
+
+cleanup_integrating_network_observability() {
+    : "${SC_WORKLOAD_CLUSTER:?未设置工作集群（SINGLE_CLUSTER_NAME）}"
+    sc_teardown_netobserv "$SC_WORKLOAD_CLUSTER"
 }
