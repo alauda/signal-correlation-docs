@@ -63,7 +63,7 @@ The following configuration enables the `k8s`, `metric`, `alert`, and `log` doma
     :::note
     If all nodes of the `global` cluster carry the `node-role.kubernetes.io/control-plane:NoSchedule` taint, for example when the `global` cluster has only control-plane nodes, add the following toleration to `spec` in the file. Otherwise, the Signal Correlation Pod stays `Pending`:
 
-    ```yaml
+    ```yaml {name=create-instance:tolerations-yaml}
     spec:
       deployment:
         tolerations:
