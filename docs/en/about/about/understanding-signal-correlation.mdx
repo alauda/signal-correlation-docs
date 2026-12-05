@@ -3,10 +3,11 @@ weight: 30
 i18n:
   additionalPrompts: |
     Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, full product names that start with Alauda (such as Alauda Container Platform Network Observability).
-    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload(s) → 工作负载 (never 业务); Workload logs, an ACP log type → 应用日志 (never 工作负载日志); credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; taint → 污点; toleration → 容忍度; trace/traces → 追踪; Distributed Tracing or distributed tracing without the Alauda prefix → 分布式追踪; multi-tenant tracing → 多租户追踪; Network Observability or network observability without the Alauda prefix → 网络可观测性; network flows → 网络流; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
+    Translate consistently: AI assistant → AI 助手; workload cluster(s) → 业务集群; workload(s) → 工作负载 (never 业务); Workload logs or workload logs, an ACP log type → 应用日志 (never 工作负载日志); credentials → 凭证; domain → 域; namespace → 命名空间; subscription → 订阅; Prerequisites → 前提条件; control plane → 控制平面; taint → 污点; toleration → 容忍度; trace/traces → 追踪; span/spans → span (never 跨度 or spans); Distributed Tracing or distributed tracing without the Alauda prefix → 分布式追踪; multi-tenant tracing → 多租户追踪; Network Observability or network observability without the Alauda prefix → 网络可观测性; network flows → 网络流; network peers → 网络对端; Per-Cluster Configuration → 按集群配置; a key of a Secret → 键 (not 密钥).
     When bold text is one of these web console labels, use the Chinese label: Administrator → Administrator; Marketplace → 应用市场管理; OperatorHub → OperatorHub; Cluster Plugins → 集群插件; Install → 安装; Uninstall → 卸载; Update → 更新; Add → 添加; Confirm → 确定; Channel → 频道; Version → 版本; Recommended → 推荐; Installation Location → 安装位置; Installation Info → 安装信息; Extra MCP Servers ConfigMaps → 额外 MCP 服务器配置字典; Skills ConfigMaps → Skills 配置字典; Enable Skills → 启用 Skills; Profile → 个人信息; API Token → API 令牌; Add API Token → 添加 API 令牌; Alerts → 告警; Firing → 告警中; Overview → 概览; Platform Access Address → 平台访问地址.
     The word "application" is generic: translate it as 应用, never 原生应用.
     Address the reader as 您.
+    Translate link text too, including the children of ExternalSiteLink. A link to a page of this site uses the translated page title, such as Integrating Distributed Tracing → 集成分布式追踪. Keep full product names that start with Alauda unchanged inside link text, such as Uninstalling Alauda Container Platform Distributed Tracing → 卸载 Alauda Container Platform Distributed Tracing.
 ---
 
 # Understanding Signal Correlation
@@ -44,13 +45,13 @@ Each domain reads its objects from a **store**, which is the backend of the doma
 
 ## Rules
 
-A **rule** describes how an object of one class leads to objects of another class. For example, a Deployment leads to its Pods, a Pod leads to its logs, spans, and network flows, and an alert leads to the workload that it is about. Signal Correlation applies the rules to build a correlation graph.
+A **rule** describes how an object of one class leads to objects of another class. For example, a Deployment leads to its Pods, a Pod leads to its logs, spans, and network flows, and an alert leads to the Deployment or other workload that it is about. Signal Correlation applies the rules to build a correlation graph.
 
 ## Correlation graphs
 
 The assistant uses two kinds of graphs:
 
-- **Neighbors graph**: starts from an object and applies every rule outward for a number of steps. Use it to see everything that is related to a workload.
+- **Neighbors graph**: starts from an object and applies every rule outward for a number of steps. Use it to see everything that is related to an object, such as a Deployment.
 - **Goals graph**: starts from an object and searches only for the classes that you ask for, such as `trace:span` or `netflow:network`. Use it to answer questions such as "does this service have failing calls".
 
 Each node of a graph is a class with the number of objects found and the queries that return them. The assistant can run these queries to read the objects.
