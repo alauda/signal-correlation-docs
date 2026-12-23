@@ -106,4 +106,13 @@ Use a namespace whose applications have sent spans in the last hour. The example
 
     The expected output is `true`. These examples request up to 10 spans per query. See [Trace queries](../apis/mcp-server.mdx#trace-queries) for more examples and [Traces](../using/limitations.mdx#traces) for the search limits.
 
-3. Stop port forwarding as described in step 6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp).
+3. Query by an exact span name and check that the matching operation is returned.
+
+    ```bash {name=config-trace:check-operation-name}
+    get_spans 'trace:span:{resource.service.name="customer.hotrod-front"&&name="GET /customer"}' 5 \
+      | jq -e 'length > 0 and any(.[]; .name == "GET /customer")'
+    ```
+
+    The expected output is `true`. This query exercises Jaeger operation-name filtering for a less frequent HotROD operation.
+
+4. Stop port forwarding as described in step 6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp).
