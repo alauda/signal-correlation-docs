@@ -47,7 +47,7 @@ Each domain of Signal Correlation reads from a backend. The `k8s`, `metric`, `al
 | `k8s` | None | [Creating the Instance](./creating-the-instance.mdx) |
 | `metric`, `alert` | Platform monitoring (Prometheus or VictoriaMetrics) on each cluster to query | [Creating the Instance](./creating-the-instance.mdx) |
 | `log` | Platform logging with ClickHouse storage on each cluster to query | [Creating the Instance](./creating-the-instance.mdx) |
-| `trace` | Alauda Container Platform Distributed Tracing v2.2 or later in multi-tenant mode | [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx) |
+| `trace` | Alauda Container Platform Distributed Tracing v2.2 or later in multi-tenant mode with OpenSearch (Technology Preview in v2.2, new installations only) | [Integrating Distributed Tracing](../configuring/integrating-distributed-tracing.mdx) |
 | `netflow` | Alauda Container Platform Network Observability v1.11.6 or later | [Integrating Network Observability](../configuring/integrating-network-observability.mdx) |
 
 The `trace` and `netflow` domains are optional. You can add them after the installation.

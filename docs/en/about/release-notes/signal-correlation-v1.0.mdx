@@ -22,7 +22,7 @@ Only the features documented on this site are supported. Undocumented features a
 
 - **Six signal domains**: correlates Kubernetes resources and events, metrics, alerts, workload logs, distributed tracing spans, and network flows. See [About Signal Correlation](../about/about-signal-correlation.mdx).
 - **Multi-cluster from the `global` cluster**: one service on the `global` cluster queries every cluster of the platform. The cluster is chosen per request, and each data source can be disabled or overridden per cluster. See [Per-Cluster Configuration](../../configuring/per-cluster-configuration.mdx).
-- **Distributed tracing**: queries Alauda Container Platform Distributed Tracing in multi-tenant mode. See [Integrating Distributed Tracing](../../configuring/integrating-distributed-tracing.mdx).
+- **Distributed tracing**: queries Alauda Container Platform Distributed Tracing v2.2 in multi-tenant mode with OpenSearch (Technology Preview). See [Integrating Distributed Tracing](../../configuring/integrating-distributed-tracing.mdx).
 - **Network observability**: queries the flow logs of Alauda Container Platform Network Observability in ClickHouse, through the platform cluster API proxy or directly. See [Integrating Network Observability](../../configuring/integrating-network-observability.mdx).
 - **Alauda Hyperflux integration**: the Operator generates the MCP server configuration and a skill for Alauda Hyperflux. See [Integrating with Alauda Hyperflux](../../using/integrating-with-hyperflux.mdx).
 - **Platform permissions**: every query uses the token of the user who asks. Secrets in query results are masked by default.
