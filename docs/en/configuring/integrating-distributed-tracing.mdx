@@ -14,12 +14,16 @@ i18n:
 
 The `trace` domain queries the spans that Alauda Container Platform Distributed Tracing stores for each cluster. Signal Correlation reads them through the Jaeger query address that the observability gateway exposes on the Platform Access Address, using the token of the user who asks.
 
+:::warning Technology Preview
+In v2.2, multi-tenant tracing is a Technology Preview for new installations with OpenSearch. You cannot upgrade a v2.1 installation to multi-tenant mode.
+:::
+
 **Prerequisites**
 
-- Alauda Container Platform Distributed Tracing v2.2 or later is installed in multi-tenant mode on each workload cluster that you want to query. See <ExternalSiteLink name="distributed-tracing" href="/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.html" children="Installing Multi-Tenant Tracing with OpenSearch" />.
+- Alauda Container Platform Distributed Tracing v2.2 or later is installed in multi-tenant mode with OpenSearch on each workload cluster that you want to query. See <ExternalSiteLink name="distributed-tracing" href="/multi-tenant-tracing/installing-multi-tenant-tracing-opensearch.html" children="Installing Multi-Tenant Tracing with OpenSearch" />.
 - Applications send their spans to the platform OpenTelemetry Collector, which records the namespace and Pod name of each span as attributes. This is described on the Installing Multi-Tenant Tracing with OpenSearch page, in the sections about deploying the platform OpenTelemetry Collector and sending trace data to it. Signal Correlation uses these attributes to relate spans to Pods and workloads.
 - The Signal Correlation instance is created. See [Creating the Instance](../installing/creating-the-instance.mdx).
-- GNU `envsubst` is installed on your workstation.
+- Bash, GNU `envsubst`, `curl`, and `jq` are installed on your workstation.
 
 **Procedure**
 
@@ -55,7 +59,7 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
     kubectl patch signalcorrelation signal-correlation --type merge -p "$(envsubst < trace-patch.yaml)"
     ```
 
-**Verification**
+## Verification \{#verification}
 
 1. Wait for the instance to become ready:
 
@@ -65,6 +69,41 @@ The `trace` domain queries the spans that Alauda Container Platform Distributed 
 
     If the wait times out, check the `Valid` condition, which reports configuration errors. See [Troubleshooting](../troubleshooting/troubleshooting.mdx).
 
-2. Run steps 1–6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp), and in step 5 set `CLUSTER` to the name of a workload cluster with tracing. The output includes `trace`.
+2. Run steps 1–5 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp). In step 5, set `CLUSTER` to the workload cluster with tracing. Check that the output includes `trace`. Keep the session open for the following queries.
 
-For the limits of trace queries, see [Limitations](../using/limitations.mdx).
+### Verifying span queries \{#verifying-span-queries}
+
+Use a namespace whose applications have sent spans in the last hour. The example uses `hotrod-front` from [Deploying the HotROD Example](../using/deploying-the-hotrod-example.mdx). If you have no trace data yet, stop port forwarding in step 6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp) and repeat the verification after you deploy HotROD.
+
+1. In the same shell, call `get_objects` and save the trace ID of the first span. Replace `hotrod-front` with your namespace if needed.
+
+    ```bash {name=config-trace:find-spans}
+    get_spans() {
+      curl -fsSk --max-time 120 "${MCP_URL}" \
+        -H @- <<<"Authorization: Bearer ${TOKEN}" \
+        -H "Mcp-Session-Id: ${MCP_SESSION}" \
+        -H "X-Cluster-Name: ${CLUSTER}" \
+        -H "Content-Type: application/json" \
+        -H "Accept: application/json, text/event-stream" \
+        -d "$(jq -nc --arg q "$1" --argjson id "$2" \
+          '{jsonrpc:"2.0",id:$id,method:"tools/call",params:{name:"get_objects",arguments:{query:$q,constraint:{limit:10}}}}')" \
+        | sed -n 's/^data: //p' \
+        | jq -e '.result.structuredContent.objects // error(.result.content[0].text // "Query failed")'
+    }
+    TRACE_ID=$(get_spans 'trace:span:{resource.k8s.namespace.name="hotrod-front"}' 3 \
+      | jq -er '.[0].context.traceID // error("No spans found")')
+    echo "$TRACE_ID"
+    ```
+
+    The output is a 32-digit lowercase hexadecimal trace ID. If there are no spans, check the namespace and verify in Jaeger that the application is sending spans.
+
+2. Query by trace ID and check that all returned spans belong to that trace.
+
+    ```bash {name=config-trace:check-trace-id}
+    get_spans "trace:span:${TRACE_ID}" 4 \
+      | jq -e --arg id "$TRACE_ID" 'length > 0 and all(.[]; .context.traceID == $id)'
+    ```
+
+    The expected output is `true`. These examples request up to 10 spans per query. See [Trace queries](../apis/mcp-server.mdx#trace-queries) for more examples and [Traces](../using/limitations.mdx#traces) for the search limits.
+
+3. Stop port forwarding as described in step 6 of [Verifying the MCP service](../installing/verifying-the-installation.mdx#verifying-mcp).

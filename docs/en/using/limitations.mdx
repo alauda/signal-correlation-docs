@@ -35,9 +35,16 @@ The `log` domain returns workload logs. Filtering by keywords in the log content
 
 ## Traces \{#traces}
 
-The `trace` domain requires distributed tracing in multi-tenant mode. For clusters without it, disable the `trace` domain. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
+The `trace` domain requires [multi-tenant tracing with OpenSearch](../configuring/integrating-distributed-tracing.mdx). For clusters without it, disable the `trace` domain. See [Disabling a data source for a cluster](../configuring/per-cluster-configuration.mdx#disabling-a-cluster).
 
-The `trace` domain supports a subset of TraceQL: conditions joined with `&&`. Each condition checks that an attribute, `status`, or `kind` equals a value, or compares `duration` with a value. Other expressions are rejected.
+Each query returns up to 1000 spans, including queries by trace ID. Set `constraint.limit` to request fewer spans.
+
+- **Trace ID** — Use 32 lowercase hexadecimal digits. You do not need a service name, namespace, or time range.
+- **TraceQL subset** — Include `resource.service.name` or `resource.k8s.namespace.name`. Use the exact service name shown in Jaeger. A namespace search checks services named `<service>.<namespace>` or `<service>.<namespace>.svc.<cluster-domain>`. Join conditions with `&&` inside one pair of braces. Use `=` for attributes, span name (`name`), `status`, and `kind`. Use `>`, `>=`, `<`, or `<=` for `duration`.
+
+For a TraceQL query, Jaeger searches the last hour by default. It applies the span name filter before selecting the most recent matching traces for each service. The search depth per service is 100 traces or `constraint.limit`, whichever is larger, capped at both `spec.stores.trace.maxSearchDepth` (default 1500) and 1000.
+
+Signal Correlation checks the returned spans against all conditions. Some conditions, such as `status=ok` and `status=unset`, are checked only at this stage. A search can miss matches outside the search depth. To investigate a specific request, narrow the time range with `constraint.start` and `constraint.end` or query by trace ID. See [Trace queries](../apis/mcp-server.mdx#trace-queries).
 
 ## Network flows \{#network-flows}
 
