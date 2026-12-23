@@ -1,5 +1,5 @@
 ---
-weight: 30
+weight: 1
 i18n:
   additionalPrompts: |
     Keep these in English: Signal Correlation, Operator, MCP server, skill, Streamable HTTP, full product names that start with Alauda (such as Alauda Container Platform Network Observability).
@@ -16,10 +16,10 @@ The following table shows the platform and products that Signal Correlation work
 
 | Signal Correlation | Alauda Container Platform | Alauda Hyperflux | Alauda Container Platform Distributed Tracing | Alauda Container Platform Network Observability | Log storage | Monitoring |
 | --- | --- | --- | --- | --- | --- | --- |
-| v1.0 | 4.3 and later | v1.7.1 and later | v2.2 and later, multi-tenant mode with OpenSearch | v1.11.6 and later | ClickHouse | Prometheus or VictoriaMetrics |
+| v1.0 | v4.5 | v1.7.1 and later | v2.2 and later, multi-tenant mode with OpenSearch | v1.11.6 and later | ClickHouse | Prometheus or VictoriaMetrics |
 
 :::note
 - Signal Correlation is installed on the `global` cluster only.
 - Distributed tracing and network observability are optional. Without them, the `trace` and `netflow` domains are not available.
-- Multi-tenant tracing is a Technology Preview in v2.2. It requires a new installation with OpenSearch. You cannot upgrade a v2.1 installation to multi-tenant mode.
+- Multi-tenant tracing is a Technology Preview in v2.2. It requires a new installation with OpenSearch.
 :::
