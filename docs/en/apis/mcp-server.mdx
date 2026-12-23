@@ -95,10 +95,24 @@ All fields are optional:
 | Field | Default | Description |
 | --- | --- | --- |
 | `start`, `end` | The last hour | The time range in RFC 3339 format. |
-| `limit` | No limit | The maximum number of objects that each query returns. |
+| `limit` | Domain limits apply | The maximum number of objects that each query returns. A domain can enforce a lower limit. |
 | `queryLimit` | `10` | The maximum number of queries for each class during correlation. |
 | `totalLimit` | No limit | The maximum number of objects in the graph. |
 | `totalQueryLimit` | No limit | The maximum number of queries during correlation. |
+
+### Trace queries \{#trace-queries}
+
+Pass one of the following strings as `query` to `get_objects`. These examples use the [HotROD application](../using/deploying-the-hotrod-example.mdx).
+
+| Find | Query |
+| --- | --- |
+| Spans in a namespace | `trace:span:{resource.k8s.namespace.name="hotrod-front"}` |
+| Errors in a namespace | `trace:span:{resource.k8s.namespace.name="hotrod-back"&&status=error}` |
+| Slow server spans | `trace:span:{resource.service.name="frontend.hotrod-front"&&kind=server&&duration>500ms}` |
+| Spans with an exact name | `trace:span:{resource.service.name="customer.hotrod-front"&&name="GET /customer"}` |
+| Spans from one trace | `trace:span:a7880cc221e84e0d07b15993358811b7` |
+
+For the last query, replace the sample ID with `context.traceID` from a returned span. Each query returns at most 1000 spans. See [Traces](../using/limitations.mdx#traces) for the search depth and supported filters.
 
 ### Correlation graphs
 
