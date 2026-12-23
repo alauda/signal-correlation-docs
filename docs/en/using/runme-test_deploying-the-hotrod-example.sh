@@ -25,7 +25,7 @@ test_deploying_the_hotrod_example() {
     log_info "开始 HotROD 示例部署测试"
     log_info "=========================================="
 
-    check_required_tools envsubst || return 1
+    check_required_tools envsubst jq || return 1
     _sc_hotrod_env || return 1
     local work output
     work=$(mktemp -d)
@@ -76,6 +76,7 @@ test_deploying_the_hotrod_example() {
     {
         sc_wait_query "$CLUSTER" "$alert_query" 420 &&
         sc_wait_query "$CLUSTER" 'trace:span:{resource.k8s.namespace.name="hotrod-front"}' 300 &&
+        _sc_hotrod_trace_id &&
         _sc_hotrod_netflow &&
         sc_assert_goals "$CLUSTER" "$alert_query" k8s:Pod.v1 log:application trace:span
     } || rc=$?
@@ -87,6 +88,17 @@ test_deploying_the_hotrod_example() {
     log_success "HotROD 示例部署测试完成，所有验证通过！"
     log_success "=========================================="
     return 0
+}
+
+# HotROD 产生数据后，在同一 MCP 会话中执行追踪集成文档的查询块。
+_sc_hotrod_trace_id() {
+    local find_spans check_trace_id check_operation_name
+    log_info "验证追踪集成文档: 按命名空间、trace ID 和操作名查询 span"
+    find_spans=$(runme print config-trace:find-spans) || return 1
+    check_trace_id=$(runme print config-trace:check-trace-id) || return 1
+    check_operation_name=$(runme print config-trace:check-operation-name) || return 1
+    printf '%s\n' "$find_spans" "$check_trace_id" "$check_operation_name" |
+        MCP_URL="$SC_MCP_URL" MCP_SESSION="$SC_MCP_SESSION" TOKEN="$ACP_API_TOKEN" bash -eo pipefail
 }
 
 # 只有工作集群确实没部署网络可观测时才跳过网络流验证；MCP 调用失败、

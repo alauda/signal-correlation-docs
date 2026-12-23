@@ -69,7 +69,7 @@ All fields are optional. The CRD rejects values outside the listed ranges.
 | `spec.authentication.cacheTTL` | `5m` | ≥ 1s | How long a positive platform administrator check is cached. Revoking administrator permissions takes effect after at most this time. |
 | `spec.authentication.denyCacheTTL` | `30s`, at most `cacheTTL` | ≥ 1s | How long a negative platform administrator check is cached. Granting administrator permissions takes effect after at most this time. |
 | `spec.stores.k8s.maskSecrets` | `true` | Boolean | Replaces the values of Secrets in query results with `***`. Set it to `false` only if you need the values. |
-| `spec.stores.trace.maxSearchDepth` | `1500` | 1–10000 | The maximum number of traces searched per service. |
+| `spec.stores.trace.maxSearchDepth` | `1500` | 1–10000 | Caps the number of traces searched per service. The effective search depth also depends on the query limit and cannot exceed 1000. See [Traces](../using/limitations.mdx#traces). |
 | `spec.stores.trace.searchConcurrency` | `4` | 1–64 | The maximum number of concurrent searches sent to Jaeger per cluster. Decrease it if Jaeger runs short of memory. |
 | `spec.tuning.totalLimit` | `0` (no limit) | ≥ 0 | The maximum number of objects kept in one correlation search. |
 | `spec.tuning.totalQueryLimit` | `0` (no limit) | ≥ 0 | The maximum number of queries run in one correlation search. |
