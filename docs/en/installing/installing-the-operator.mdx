@@ -87,7 +87,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
     kubectl get namespace signal-correlation-operator || kubectl create namespace signal-correlation-operator
     ```
 
-4. Create a file named `subscription.yaml` with the following content:
+4. Create `subscription.yaml`. Set `startingCSV` to the full name from the `NAME` column for the desired build in the `stable` channel in step 1. The example uses `-r0`, but your cluster may list a different build.
 
     ```yaml title="subscription.yaml" {name=install-operator:subscription-yaml}
     apiVersion: operators.coreos.com/v1alpha1
@@ -111,7 +111,7 @@ Verify that the Operator installation status is reported as `Succeeded` in the *
     <Callouts>
       1. An empty value installs the Operator for all namespaces, which is the only supported mode.
       2. `Manual` requires you to approve each installation and upgrade.
-      3. The version to install. Use a CSV name from the output of step 1.
+      3. The ClusterServiceVersion (CSV) to install.
     </Callouts>
 
     :::note
