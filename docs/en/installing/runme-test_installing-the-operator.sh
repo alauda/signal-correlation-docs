@@ -26,7 +26,7 @@ test_installing_the_operator() {
     local work output expected csv
     work=$(mktemp -d)
 
-    # 文档中的版本是正式版；实际安装的 CSV 取自插件包或 PackageManifest
+    # 示例使用 -r0，实际安装保留包或目录中的完整构建号。
     log_info "步骤 0: 确定要安装的 CSV"
     if [ -n "${PKG_SIGNAL_CORRELATION_OPERATOR_URL:-}" ]; then
         csv=$(parse_csv_name_from_package "$PKG_SIGNAL_CORRELATION_OPERATOR_URL")
@@ -44,8 +44,11 @@ test_installing_the_operator() {
         return 1
     }
     expected=$(runme print install-operator:check-packagemanifest-versions-output)
-    # 示例输出中的版本是正式版，只校验表头、channel 与目标 CSV
-    if ! __cmp_lines "$output" "$(printf '+ %s\n+ stable\n+ %s\n' "$(printf '%s\n' "$expected" | awk 'NR==1 {print $1}')" "$csv")"; then
+    if ! awk -v csv="$csv" -v header="$(awk 'NR==1 {print $1}' <<<"$expected")" '
+        $1 == header { seen=1 }
+        $1 == "stable" && $2 == csv { found=1 }
+        END { exit !(seen && found) }
+    ' <<<"$output"; then
         log_error "版本列表不符，实际输出: $output"
         return 1
     fi
@@ -67,7 +70,12 @@ test_installing_the_operator() {
         log_info "步骤 4: 生成 subscription.yaml"
         sc_print_block install-operator:subscription-yaml "$work/subscription.yaml" || return 1
         sed "s/startingCSV: signal-correlation-operator\.v[^ ]*/startingCSV: ${csv}/" \
-            "$work/subscription.yaml" > "$work/subscription.yaml.new" && mv "$work/subscription.yaml.new" "$work/subscription.yaml"
+            "$work/subscription.yaml" > "$work/subscription.yaml.new" || return 1
+        mv "$work/subscription.yaml.new" "$work/subscription.yaml" || return 1
+        if ! awk -v csv="$csv" '$1 == "startingCSV:" { n++; value=$2 } END { exit !(n == 1 && value == csv) }' "$work/subscription.yaml"; then
+            log_error "订阅模板未指定目标 CSV: $csv"
+            return 1
+        fi
         if sc_global_needs_tolerations; then
             log_info "global 所有节点都带 control-plane 污点，按文档 note 合并容忍度"
             sc_append_spec_overlay "$work/subscription.yaml" \
@@ -93,7 +101,10 @@ test_installing_the_operator() {
     log_info "验证 2: 查看 CSV"
     output=$(runme run install-operator:check-csv 2>&1)
     expected=$(runme print install-operator:check-csv-output)
-    if ! __cmp_lines "$output" "$(printf '+ %s\n+ Alauda Container Platform Signal Correlation\n+ Succeeded\n' "$csv")"; then
+    if ! awk -v csv="$csv" '
+        $1 == csv && /Alauda Container Platform Signal Correlation/ && $NF == "Succeeded" { found=1 }
+        END { exit !found }
+    ' <<<"$output"; then
         log_error "CSV 状态不符，期待形如: $expected"
         log_error "实际输出: $output"
         return 1

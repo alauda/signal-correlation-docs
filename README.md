@@ -25,6 +25,8 @@ $ yarn install
 
 ## Documentation Updates
 
+Keep `-r0` in build examples. A change to the build suffix alone requires no documentation update.
+
 When a new version of the Signal Correlation Operator is released, compare the following content with the [signal-correlation-operator](https://github.com/alauda/signal-correlation-operator) repository and update it:
 
 | Content | Location in this repository | Source |
