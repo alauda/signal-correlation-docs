@@ -29,9 +29,21 @@ Signal Correlation is installed on the `global` cluster and queries the other cl
 
 Signal Correlation caches the result of the platform administrator check. Revoking platform administrator permissions takes effect after at most 5 minutes, and granting them takes effect after at most 30 seconds. You can change these times with `spec.authentication.cacheTTL` and `spec.authentication.denyCacheTTL`. See [Resources and Scheduling](../configuring/resources-and-scheduling.mdx).
 
+## Kubernetes objects
+
+The `k8s` domain reads current objects. An earlier `end` time excludes objects created after that time. It cannot restore deleted objects or earlier versions.
+
+## Alerts
+
+The `alert` domain checks alerts at `end`, which defaults to the current time. Labels in one JSON object must all match. An array matches any of its objects. For example, `alert:alert:[{"namespace":"hotrod-back"},{"alert_involved_object_namespace":"hotrod-back"}]` checks both namespace labels.
+
+## Metrics
+
+The `metric` domain returns the label sets of matching time series in the selected time range. To check sample values, use platform monitoring. The optional `?namespace=hotrod-back` suffix neither filters series nor controls access in ACP. Use a label matcher such as `{namespace="hotrod-back"}` to filter by namespace.
+
 ## Logs \{#logs}
 
-The `log` domain returns workload logs. Filtering by keywords in the log content is not supported.
+The `log` domain returns up to 1000 workload log entries per query. Filtering by keywords in the log content is not supported. A search scans a limited number of pages, so it can miss matches even when it returns fewer entries than requested.
 
 ## Traces \{#traces}
 
@@ -48,4 +60,4 @@ Signal Correlation checks the returned spans against all conditions. Some condit
 
 ## Network flows \{#network-flows}
 
-The `netflow` domain supports `=` and `!=` on flow fields, and `>`, `>=`, `<`, and `<=` on numeric fields. A query returns at most 1000 flows.
+The `netflow` domain supports `=` and `!=` on flow fields, and `>`, `>=`, `<`, and `<=` on numeric fields. A query returns at most 1000 flows, newest first.
