@@ -40,7 +40,7 @@ A client starts a session with an `initialize` request, and then sends a `notifi
 
 The `initialize` and `tools/list` requests are not authenticated. Each `tools/call` request is authenticated with its own token and cluster.
 
-A failed tool call returns HTTP `200` with a tool result that has `isError: true`. The text of the result contains the cause:
+Check `result.isError` even when the MCP request returns HTTP `200`. If it is `true`, read `result.content[].text` for the cause and any suggested correction. A status code in this text describes the tool failure.
 
 | Cause | Text of the result |
 | --- | --- |
@@ -48,6 +48,8 @@ A failed tool call returns HTTP `200` with a tool result that has `isError: true
 | The user is not a platform administrator. | `403 Forbidden: {"error":"korrel8r is only available to platform administrators"}` |
 | No cluster is named and `spec.clusters.defaultCluster` is empty, the cluster name is invalid, or the cluster cannot be queried. | `400 Bad Request`, for example `{"error":"cluster \"c3\" is not allowed"}` |
 | The query uses a domain that is not available on the cluster. | `domain "trace" is not available on cluster "global": ...`, followed by the domains that are available |
+
+A `404 Not Found` in a tool result can indicate an invalid selector. Keep the session and [correct the query](#correcting-queries). Start a new session only if the MCP endpoint itself returns HTTP `404` with `session not found`. A successful `get_objects` call with `objects: []` returned no matches.
 
 Signal Correlation reports an unavailable domain as an error instead of an empty result, so that the client does not conclude that there is no problem. To add a domain to a cluster, see [Per-Cluster Configuration](../configuring/per-cluster-configuration.mdx).
 
@@ -58,7 +60,7 @@ All tools are read-only:
 | Tool | Parameters | Returns | Purpose |
 | --- | --- | --- | --- |
 | `list_domains` | None | `domains` | Lists the domains that are available on the cluster. |
-| `list_domain_classes` | `domain` | `classes` | Lists the classes of a domain. |
+| `list_domain_classes` | `domain` | `classes` | Lists the classes of a domain. Kubernetes classes can include resources discovered on other clusters. Verify availability and permissions on the target cluster. |
 | `help` | `domain` | `documentation` | Returns the query syntax and examples of a domain. |
 | `create_neighbors_graph` | `start`, `depth` | A correlation graph | Applies every rule outward from the start objects, for `depth` steps. |
 | `create_goals_graph` | `start`, `goals` | A correlation graph | Finds the objects of the goal classes that are related to the start objects. |
@@ -90,15 +92,30 @@ An example of `start`:
 
 ### Constraints \{#constraints}
 
-All fields are optional:
+All fields are optional. For `get_objects`, use `constraint.start`, `constraint.end`, and `constraint.limit`. For a graph, set constraints in `start.constraint`. Only graph searches use `queryLimit`, `totalLimit`, and `totalQueryLimit`.
 
 | Field | Default | Description |
 | --- | --- | --- |
-| `start`, `end` | The last hour | The time range in RFC 3339 format. |
+| `start`, `end` | The last hour | The time range in RFC 3339 format. See [Limitations](../using/limitations.mdx) for how each domain uses it. |
 | `limit` | Domain limits apply | The maximum number of objects that each query returns. A domain can enforce a lower limit. |
 | `queryLimit` | `10` | The maximum number of queries for each class during correlation. |
 | `totalLimit` | No limit | The maximum number of objects in the graph. |
 | `totalQueryLimit` | No limit | The maximum number of queries during correlation. |
+
+Omitting `limit` or setting it to `0` leaves the domain limits in effect. The length of `objects` counts the returned objects. Reaching the limit tells you neither the total nor whether more objects exist. Narrow the time range or add filters to investigate further.
+
+### Correcting queries \{#correcting-queries}
+
+Call `help` with the domain name to check the syntax. Correct the field or class in the error message before retrying. Keep the target cluster, filters, and constraints unchanged. If the query needs a scope, use the service or namespace from the question.
+
+| Problem | Correction | Example query |
+| --- | --- | --- |
+| Kubernetes class not found | Include the API group for non-core resources. Omitting the group selects the core group. | `k8s:Deployment.v1.apps:{"namespace":"hotrod-front"}` |
+| NetworkPolicy class not found | Use the `networking.k8s.io` group in queries and graph goals. | `k8s:NetworkPolicy.v1.networking.k8s.io:{"namespace":"hotrod-back"}` |
+| Invalid alert selector | Use a JSON object or an array of objects. Label names must match `[a-zA-Z_][a-zA-Z0-9_]*`. | `alert:alert:{"alertname":"HotRODFrontendBusy"}` |
+| Unsupported log selector | Use `name` for the Pod. Replace `POD_NAME` with its actual name. | `log:application:{"namespace":"hotrod-back","name":"POD_NAME"}` |
+| Invalid metric selector | Use a PromQL selector. Filter the series by a label inside the braces. | `metric:metric:{namespace="hotrod-back"}` |
+| Missing TraceQL scope | Add `resource.service.name` or `resource.k8s.namespace.name`. A trace ID works alone. | `trace:span:{resource.k8s.namespace.name="hotrod-back"&&status=error}` |
 
 ### Trace queries \{#trace-queries}
 
@@ -116,14 +133,14 @@ For the last query, replace the sample ID with `context.traceID` from a returned
 
 ### Correlation graphs
 
-A correlation graph contains the following fields. Empty fields are omitted.
+Check `errors` and `truncation` even when the tool succeeds. A graph can contain results from successful queries alongside failures. Empty fields are omitted.
 
 | Field | Description |
 | --- | --- |
 | `nodes` | The classes that were found, with the number of objects and the queries that return them. |
-| `edges` | The connections between classes, each with its start class, goal class, and the rules that were applied. |
-| `errors` | The domains whose queries failed. Their objects are missing from the graph, but data may still exist in their backends. |
-| `truncation` | Present when the search stopped at a total limit, with the limit that was reached. |
+| `edges` | The start and goal classes of each connection. The MCP tools omit rule details. |
+| `errors` | Failed queries and their domains. Other queries in the same domain can still succeed. |
+| `truncation` | The condition and limit that stopped the search, such as a graph limit or memory pressure. |
 
 ## Calling the tools with curl
 

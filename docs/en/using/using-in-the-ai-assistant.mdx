@@ -46,7 +46,8 @@ For the HotROD example, the answers are expected to look as follows. The exact w
 
 - When the assistant uses Signal Correlation, its tool calls start with `signal-correlation__`, for example `signal-correlation__create_goals_graph`. For what each tool does, see [Tools](../apis/mcp-server.mdx#tools).
 - A correlation graph shows the data that is related to an object. It does not prove a cause. Check the objects that the assistant cites before you act on its conclusion. See [Understanding Signal Correlation](../about/about/understanding-signal-correlation.mdx).
-- Logs, metrics, traces, and network flows cover the last hour by default. Alerts and Kubernetes objects show their current state. To ask about an earlier time, state the time range in the question.
+- For a slow request, give the time range and the service or namespace. Include a trace ID if you have one. Time-based searches default to the last hour. Alerts are checked at the end of the range. Kubernetes objects show their current state.
+- If a query fails, check the suggested correction and keep the original filters. If a graph reports a failed query or a search limit, the answer may be incomplete. A metric match identifies a time series. Check platform monitoring for its values. See [Limitations](./limitations.mdx).
 
 ## When a data source is not available
 
